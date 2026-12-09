@@ -32,7 +32,17 @@ const SOURCES = {
       eng: c.upvotes + 2 * c.comments, vel: (c.upvotes + 2 * c.comments) / hrs(p.published) }));
   } },
   reddit: { name: 'Reddit', run: async () => {
-    const d = await get('https://www.reddit.com/r/all/rising.json?limit=50&raw_json=1');
+    const { REDDIT_CLIENT_ID: id, REDDIT_CLIENT_SECRET: secret } = process.env; // free "script/web app" at reddit.com/prefs/apps; app-only token, no user login
+    let d;
+    if (id && secret) {
+      const tk = await (await fetch('https://www.reddit.com/api/v1/access_token', { method: 'POST', signal: AbortSignal.timeout(10000),
+        headers: { 'User-Agent': UA, Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=client_credentials' })).json();
+      if (!tk.access_token) throw new Error('Reddit rejected the client id/secret');
+      const r = await fetch('https://oauth.reddit.com/r/all/rising?limit=50&raw_json=1', { headers: { 'User-Agent': UA, Authorization: 'Bearer ' + tk.access_token }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      d = await r.json();
+    } else d = await get('https://www.reddit.com/r/all/rising.json?limit=50&raw_json=1');
     return d.data.children.map(({ data: p }) => { const created = new Date(p.created_utc * 1000).toISOString();
       return { platform: 'Reddit', title: p.title, url: 'https://reddit.com' + p.permalink, author: p.author, created, likes: p.score,
         comments: p.num_comments, community: p.subreddit, eng: p.score + 2 * p.num_comments, vel: (p.score + 2 * p.num_comments) / hrs(created) }; });
@@ -181,7 +191,7 @@ async function refresh() {
   const items = [], sources = [];
   res.forEach((r, k) => { const id = ids[k], s = SOURCES[id];
     if (r.status === 'fulfilled') { items.push(...r.value); sources.push({ id, name: s.name, status: 'ok', count: r.value.length, note: s.note || '' }); }
-    else sources.push({ id, name: s.name, status: r.reason.needsKey ? 'needs-key' : 'blocked', count: 0, note: r.reason.message + (id === 'reddit' ? '. Reddit blocks many server IPs; Lemmy is shown instead.' : '') }); });
+    else sources.push({ id, name: s.name, status: r.reason.needsKey ? 'needs-key' : 'blocked', count: 0, note: r.reason.message + (id === 'reddit' ? '. Reddit blocks anonymous server requests; add REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (free app at reddit.com/prefs/apps) to enable it. Lemmy is shown meanwhile.' : '') }); });
   for (const [id, name] of Object.entries(BLOCKED)) sources.push({ id, name, status: 'unavailable', count: 0, note: 'No public API without paid or approved access; scraping breaks its terms. Not tracked.' });
   const all = buildTrends(items).slice(0, 60);
   await enrich(all.slice(0, 30));
