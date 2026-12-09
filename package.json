@@ -15,6 +15,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "trends": "node trends/server.mjs",
+    "test:trends": "node trends/test.mjs",
     "dev:api": "node --env-file=.env scripts/dev-api.mjs"
   },
   "dependencies": {
