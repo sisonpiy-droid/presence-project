@@ -1,0 +1,54 @@
+{
+  "_note": "Public facts only, each with a source URL, collected 8 Dec 2026 from the companies' own sites. Vendor claims are CLAIMS, not verified results. Re-check anything you will put on a slide.",
+  "sbl": {
+    "source_pages": ["https://sbl.so", "https://sbl.so/pricing", "https://sbl.so/leads/buying-signals/", "https://sbl.so/case-study/", "https://sbl.so/api/", "https://sbl.so/mcp/"],
+    "named_customers_on_site": ["Cialdini Institute", "Topmate", "Periskope", "Clinikk", "JNN Group", "Unita Capital", "Winny Immigration", "KloudBean", "Lectrix", "Growth School", "Emoha Elder Care", "DataWars"],
+    "customers_source": "https://sbl.so (Trusted by teams in 10+ countries logo row)",
+    "shipped_signal_types": ["engagement with your market/competition", "keyword engagements", "likes on competitors' posts", "comments on competitors' posts", "hiring events", "job changes (last 90 days)", "funding events"],
+    "claims": { "teams": "5,000+", "messages_sent": "50M+", "g2": "4.7", "bans": "0 (99.7% safety)", "pipeline_created": "$38.5M", "booked_meeting_rate_claim": "15-25% vs 2-5% for blast tools", "meetings_from_non_repliers": "74%" },
+    "pricing_usd_per_month": { "starter": 99, "pro": 189, "agency": 499, "sdr_profile_each": 65, "extra_linkedin_seat": 39, "prewarmed_mailbox_from": 6 },
+    "api": { "base": "https://api.sbl.so", "auth": "bearer token, 30 days, POST /auth/token", "mcp": "sbl-mcp (30+ tools) + sbl-stack skill layer; keys at app.secondbrainlabs.com" },
+    "named_competitors": ["HeyReach", "Gojiberry", "Expandi"],
+    "case_study_count": 314,
+    "case_study_urls_file": "data/sbl_case_study_urls.txt"
+  },
+  "revrag": {
+    "source_pages": ["https://www.revrag.ai", "https://www.revrag.ai/ai-agents/in-app-ai-agent", "https://www.revrag.ai/resources/case-studies", "https://www.revrag.ai/compare", "https://www.revrag.ai/pricing"],
+    "named_customer_case_studies": [
+      { "customer": "Motilal Oswal (Teji Mandi app)", "claim": "+12% plan conversions, ~2x query connectivity" },
+      { "customer": "InPrime (NBFC)", "claim": "scaled from 1 to 12+ AI calling agents with a 6-person call team" },
+      { "customer": "Ring by Kissht", "claim": "60% of borrowers move forward after speaking with the in-app agent; 16.5% deep engagement" }
+    ],
+    "anonymized_claims": [
+      "Top-10 lending app: -38% KYC drop-off, -52% support tickets in 6 weeks",
+      "Top-5 card issuer: +22% activation, +18% first-spend uplift",
+      "Regional insurer: -29% renewal lapse, CSAT 4.6/5, 3x ROI on campaign spend",
+      "Wealth platform: +31% first-investment completion in 60 days"
+    ],
+    "security_claims": ["SOC 2 Type II", "ISO/IEC 27001:2022", "AES-256 at rest", "TLS 1.2/1.3", "RBAC + MFA", "annual VAPT", "PII masking", "VPC deployment option"],
+    "products": ["In-app Co-Pilot Agent (Web/iOS/Android SDK)", "Avatar Agent", "Voice & WhatsApp omnichannel agents (22+ languages)", "Agent Builder", "Observability", "Voice/Agent/Product/Health analytics"],
+    "use_cases": ["onboarding", "sales", "support", "adoption", "retention", "collections"],
+    "segments": ["banking", "lending", "credit cards", "insurance", "wealth"],
+    "named_competitors_on_compare_page": ["Retell AI", "Vapi", "Bolna", "SquadStack", "Arrowhead AI", "Ringg AI", "GreyLabs", "Whatfix", "Yellow.ai", "Docket"],
+    "momentum": ["Top 5 finalist, L&T Finance Pitch Point, RAISE'26", "$2.5M seed (Accion Ventures, Cedar Hill Capital)"],
+    "target_universe_sources_to_locate_on_the_day": ["RBI list of registered NBFCs", "IRDAI registered insurers / web aggregators", "SEBI registered intermediaries (brokers, RIAs)", "Google Play Finance category top apps", "Co-brand credit card issuers"]
+  },
+  "magicroll": {
+    "source_pages": ["https://www.magicroll.ai", "https://www.magicroll.ai/pricing", "https://www.magicroll.ai/alternatives", "https://www.magicroll.ai/solutions/d2c", "https://www.magicroll.ai/resources/team"],
+    "company": "Bigbuddy Technology Solutions Pvt Ltd (Bengaluru)",
+    "founders_on_site": [
+      { "name": "Rana Vivek Singh", "role": "Co-Founder, CEO & CTO" },
+      { "name": "Aayushi", "role": "Co-Founder & CPO" },
+      { "name": "Pawan", "role": "Co-Founder & COO" }
+    ],
+    "positioning": "India's first AI News Anchor for Media Houses; autonomous AI video platform for Indian media houses, brands and YouTube creators",
+    "features": ["AI Avatar Video", "Text to Video", "AI Studio (auto B-roll, smart trims, captions)", "Personalized Templates", "Magic Agent", "Autonomous B-Roll", "Photo Avatar", "Auto Captions (10+ languages)", "AI Clipping"],
+    "regional_languages_claimed": ["Hindi", "Tamil", "Telugu", "10+ more"],
+    "solutions": ["Media & News", "EdTech & Corporate Training", "D2C Brands (50 UGC ad variants/day)", "Creators & Agencies"],
+    "claims": { "businesses": "500+", "videos_generated": "10,000+", "videos_per_month_by_indian_media_houses_and_brands": "2,500+", "production_time_cut": "65% (news)" },
+    "pricing_usd_per_month": { "spark": 29, "flow": 49, "enterprise": "custom", "free_coins_on_signup": 8, "coins_per_minute_from": 7 },
+    "unlaunched_gtm_assets": ["Affiliate Program (Soon)", "Academy (Soon)"],
+    "battle_cards_vs": ["Synthesia", "HeyGen", "OpusClip", "Veed.io", "Captions.ai"],
+    "customers_note": "Site names no individual customers - only categories (Indian news channels, EdTech platforms, D2C brands). Logo row shows partners/programs (NVIDIA Inception, Microsoft for Startups, MeitY Startup Hub, ElevenLabs, India Accelerator, Razorpay Rize, etc.), which are NOT customers."
+  }
+}

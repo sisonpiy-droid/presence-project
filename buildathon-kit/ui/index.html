@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results viewer</title>
+<style>
+  :root { --ink:#15181d; --mute:#68707c; --line:#e3e6ea; --bg:#fafaf8; --acc:#1f5f4a; --warn:#9a5b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,Segoe UI,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 28px 8px; display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; }
+  #proof { display:flex; gap:14px; flex-wrap:wrap; padding:6px 28px 14px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 14px; min-width:150px; }
+  .stat b { display:block; font-size:22px; color:var(--acc); }
+  .stat span { font-size:12px; color:var(--mute); }
+  main { display:grid; grid-template-columns:1fr 420px; gap:0; }
+  table { border-collapse:collapse; width:100%; background:#fff; }
+  th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); position:sticky; top:0; background:#fff; }
+  tr.row { cursor:pointer; } tr.row:hover { background:#f2f6f4; } tr.sel { background:#e7f0ec; }
+  .score { font-variant-numeric:tabular-nums; font-weight:600; }
+  aside { border-left:1px solid var(--line); background:#fff; padding:18px 20px; min-height:70vh; }
+  aside h2 { margin:0 0 4px; font-size:17px; } aside .sub { color:var(--mute); margin-bottom:12px; }
+  .ev { border:1px solid var(--line); border-radius:8px; padding:9px 11px; margin:8px 0; }
+  .ev small { color:var(--mute); display:block; } .tag { font-size:11px; font-weight:700; padding:1px 6px; border-radius:4px; background:#e7f0ec; color:var(--acc); }
+  .tag.ASSUMPTION { background:#fff1d6; color:var(--warn); } .tag.CLAIM { background:#e8eaff; color:#3b46a8; }
+  pre { white-space:pre-wrap; background:#f4f5f6; padding:10px; border-radius:8px; }
+  .empty { color:var(--mute); padding:30px; }
+</style>
+</head>
+<body>
+<header><h1 id="title">Results</h1><span id="meta" class="sub"></span></header>
+<div id="proof"></div>
+<main>
+  <section><table id="tbl"><thead></thead><tbody></tbody></table><div id="empty" class="empty" hidden>No out/results.json yet. Run: npm run example</div></section>
+  <aside id="drawer"><div class="empty">Click a row to see the evidence.</div></aside>
+</main>
+<script>
+// All model/web text goes in via textContent - never innerHTML (model output can contain markup).
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); kids.flat().forEach(k => n.append(k)); return n; };
+const load = (f) => fetch('/out/' + f, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+
+(async () => {
+  const [results, proof] = await Promise.all([load('results.json'), load('proof.json')]);
+  if (!results) { document.getElementById('empty').hidden = false; return; }
+  document.getElementById('title').textContent = results.title || 'Results';
+  document.getElementById('meta').textContent = `${results.rows.length} rows - generated ${results.generatedAt || ''}`;
+
+  const p = document.getElementById('proof');
+  (proof?.stats || []).forEach(s => p.append(el('div', { className: 'stat' }, el('b', { textContent: s.value }), el('span', { textContent: s.label }))));
+  if (proof?.limitation) p.append(el('div', { className: 'stat' }, el('b', { textContent: 'Limit' }), el('span', { textContent: proof.limitation })));
+
+  const cols = results.columns || Object.keys(results.rows[0] || {}).filter(k => !['evidence', 'breakdown'].includes(k));
+  const thead = document.querySelector('#tbl thead'); thead.append(el('tr', {}, cols.map(c => el('th', { textContent: c }))));
+  const tbody = document.querySelector('#tbl tbody');
+  results.rows.forEach((r, i) => {
+    const tr = el('tr', { className: 'row' }, cols.map(c => el('td', { className: c === 'score' ? 'score' : '', textContent: r[c] ?? '' })));
+    tr.onclick = () => { document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); drawer(r); };
+    tbody.append(tr); if (i === 0) tr.click();
+  });
+})();
+
+function drawer(r) {
+  const d = document.getElementById('drawer'); d.replaceChildren();
+  d.append(el('h2', { textContent: r.name || r.title || 'Row' }), el('div', { className: 'sub', textContent: r.why_now || r.subtitle || '' }));
+  (r.evidence || []).forEach(e => {
+    const link = e.url ? el('a', { href: /^https?:\/\//.test(e.url) ? e.url : '#', target: '_blank', rel: 'noopener', textContent: e.url }) : '';
+    d.append(el('div', { className: 'ev' }, e.tag ? el('span', { className: 'tag ' + e.tag, textContent: e.tag }) : '', ' ', el('b', { textContent: e.claim || '' }), el('small', { textContent: [e.quote && '"' + e.quote + '"', e.date].filter(Boolean).join(' - ') }), link));
+  });
+  if (r.draft) d.append(el('h2', { textContent: 'Draft' }), el('pre', { textContent: r.draft }));
+  if (r.breakdown) d.append(el('h2', { textContent: 'Score breakdown' }), el('pre', { textContent: JSON.stringify(r.breakdown, null, 2) }));
+}
+</script>
+</body>
+</html>

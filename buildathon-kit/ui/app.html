@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTM Engine</title>
+<style>
+  :root { --ink:#16181d; --mute:#69717d; --line:#e2e5ea; --paper:#f7f6f2; --card:#fff; --acc:#1e5e49; --acc2:#e7f0ec; --warn:#955a00; --bad:#a52a2a; --claim:#3b46a8; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:14.5px/1.45 system-ui,"Segoe UI",sans-serif; color:var(--ink); background:var(--paper); }
+  header { display:flex; align-items:center; gap:14px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:16px; margin:0; letter-spacing:.01em; }
+  .chip { font-size:12px; padding:2px 9px; border-radius:99px; background:var(--acc2); color:var(--acc); white-space:nowrap; }
+  .chip.off { background:#fff1d6; color:var(--warn); } .chip.bad { background:#fde8e8; color:var(--bad); }
+  .grow { flex:1; }
+  .layout { display:grid; grid-template-columns:300px minmax(0,1fr) 0; min-height:calc(100% - 50px); }
+  .layout.drawer-open { grid-template-columns:300px minmax(0,1fr) 400px; }
+  nav { border-right:1px solid var(--line); background:var(--card); padding:16px; overflow:auto; }
+  nav h2, .sec h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 8px; }
+  .wf { display:block; width:100%; text-align:left; padding:9px 11px; margin-bottom:6px; border:1px solid var(--line); background:var(--paper); border-radius:9px; cursor:pointer; font:inherit; color:inherit; }
+  .wf b { display:block; } .wf span { font-size:12px; color:var(--mute); }
+  .wf.on { border-color:var(--acc); background:var(--acc2); }
+  label { display:block; font-size:12px; color:var(--mute); margin:10px 0 3px; }
+  input, textarea { width:100%; font:inherit; padding:8px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  textarea { min-height:78px; resize:vertical; }
+  button.run { margin-top:14px; width:100%; padding:10px; border:0; border-radius:9px; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.run:disabled { opacity:.55; cursor:wait; }
+  main { padding:18px 22px 60px; overflow:auto; min-width:0; }
+  .sec { margin-bottom:22px; }
+  .banner { background:#fff1d6; color:var(--warn); border:1px solid #f0d9a8; padding:8px 12px; border-radius:9px; margin-bottom:14px; font-weight:600; }
+  #desc { color:var(--mute); margin:0 0 12px; }
+  .trace { background:var(--card); border:1px solid var(--line); border-radius:11px; padding:6px 0; max-height:290px; overflow:auto; font-size:13px; }
+  .tr { display:flex; gap:9px; padding:4px 14px; align-items:flex-start; }
+  .tr .dot { width:9px; height:9px; border-radius:50%; margin-top:5px; background:var(--line); flex:none; }
+  .tr.run .dot { background:var(--acc); animation:pulse 1s infinite; } .tr.ok .dot { background:var(--acc); } .tr.err .dot { background:var(--bad); }
+  .tr .ms { color:var(--mute); margin-left:auto; padding-left:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .tr.sub { padding-left:34px; color:var(--mute); font-size:12.5px; } .tr.sub .dot { width:5px; height:5px; margin-top:7px; background:#b9bec6; }
+  @keyframes pulse { 50% { opacity:.3; } }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 13px; min-width:130px; }
+  .stat b { display:block; font-size:21px; color:var(--acc); line-height:1.15; } .stat span { font-size:12px; color:var(--mute); }
+  .limit { margin-top:8px; color:var(--mute); font-size:12.5px; }
+  pre.report { white-space:pre-wrap; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:inherit; }
+  table { border-collapse:collapse; width:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 11px; max-width:340px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); background:#fbfbfa; }
+  tr.row { cursor:pointer; } tr.row:hover { background:#f2f6f4; } tr.row.sel { background:var(--acc2); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:11px; padding:12px 14px; margin-bottom:14px; }
+  .card h3 { margin:0 0 8px; font-size:14px; } .card .note { color:var(--mute); font-size:12.5px; margin-top:8px; }
+  .card ul { margin:0; padding-left:18px; } .card li { margin:4px 0; }
+  .hm { border-collapse:separate; border-spacing:2px; width:auto; border:0; background:none; } .hm td, .hm th { border:0; padding:6px 10px; text-align:center; font-size:12.5px; background:none; }
+  .bar { display:grid; grid-template-columns:170px 1fr; gap:8px; align-items:center; margin:5px 0; font-size:12.5px; } .bar .track { position:relative; height:16px; background:#f0f1f2; border-radius:4px; }
+  .bar .neg, .bar .pos { position:absolute; top:0; height:100%; } .bar .neg { background:#d9a3a3; } .bar .pos { background:#7fb59a; } .bar .mid { position:absolute; left:50%; top:-2px; width:1px; height:20px; background:#888; }
+  svg.quad text { font:11.5px system-ui,sans-serif; fill:#333; }
+  .toolbar { display:flex; align-items:center; gap:10px; margin-bottom:8px; } .toolbar a { color:var(--acc); font-size:13px; }
+  aside { border-left:1px solid var(--line); background:var(--card); padding:18px; overflow:auto; display:none; }
+  .drawer-open aside { display:block; }
+  aside h3 { margin:0 0 3px; font-size:17px; } aside .sub { color:var(--mute); margin-bottom:10px; }
+  .ev { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:7px 0; }
+  .ev small { display:block; color:var(--mute); } .ev a { word-break:break-all; font-size:12.5px; color:var(--acc); }
+  .tag { font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:4px; background:var(--acc2); color:var(--acc); }
+  .tag.ASSUMPTION { background:#fff1d6; color:var(--warn); } .tag.CLAIM { background:#e8eaff; color:var(--claim); }
+  aside pre { white-space:pre-wrap; background:#f4f5f6; padding:10px; border-radius:8px; font:12.5px/1.4 ui-monospace,Consolas,monospace; }
+  iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:8px; }
+  .err { color:var(--bad); font-weight:600; }
+  .empty { color:var(--mute); padding:20px 0; }
+  .runs button { display:block; width:100%; text-align:left; background:none; border:0; padding:4px 0; font:inherit; color:var(--mute); cursor:pointer; font-size:12.5px; }
+  .runs button:hover { color:var(--ink); }
+  header input#problem { flex:1; max-width:640px; padding:6px 10px; font-size:13px; }
+  .hbtn { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 11px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
+  .hbtn:hover { border-color:var(--acc); color:var(--acc); } .hbtn.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .jump { position:sticky; top:50px; z-index:4; display:flex; gap:6px; flex-wrap:wrap; padding:8px 0; margin:-6px 0 8px; background:var(--paper); }
+  .jump button { border:1px solid var(--line); background:var(--card); border-radius:99px; padding:3px 11px; font:inherit; font-size:12px; cursor:pointer; color:var(--mute); }
+  .jump button:hover { color:var(--acc); border-color:var(--acc); }
+  button.ex { margin-top:8px; width:100%; padding:7px; border:1px dashed var(--line); border-radius:9px; background:none; color:var(--mute); font:inherit; font-size:12.5px; cursor:pointer; }
+  button.ex:hover { color:var(--acc); border-color:var(--acc); }
+  #present { position:fixed; inset:0; z-index:50; background:#0f1d17; color:#fff; display:none; flex-direction:column; }
+  #present.on { display:flex; }
+  #present .stage { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:28px 6vw; }
+  #present .slide { width:100%; max-width:1150px; font-size:18px; }
+  #present .slide .card, #present .slide .sec { color:var(--ink); }
+  #present .slide .card h3 { font-size:24px; margin-bottom:14px; } #present .slide li { margin:9px 0; }
+  #present .slide table { font-size:16px; } #present .slide .stat b { font-size:34px; } #present .slide .stat { min-width:190px; padding:14px 18px; }
+  #present .slide .title { text-align:left; padding:48px; } #present .slide .title h3 { font-size:40px; margin:0 0 14px; } #present .slide .title p { font-size:21px; color:var(--mute); margin:0; }
+  #present .slide pre.report { font-size:19px; line-height:1.55; } #present .slide svg.quad { max-width:760px !important; }
+  #present .bottom { display:flex; align-items:center; gap:12px; padding:10px 20px; color:#9fb7ab; font-size:13px; }
+  #present .bottom button { background:none; border:1px solid #3c5a4c; color:#cfe3d8; border-radius:8px; padding:5px 12px; cursor:pointer; font:inherit; }
+  @media print { header, nav, aside, .jump, #present, .toolbar a, .hbtn { display:none !important; } .layout { display:block !important; } main { padding:0; } body { background:#fff; } .card, .sec { break-inside:avoid; } #sec-trace { display:none !important; } }
+  @media (max-width:900px) { .layout, .layout.drawer-open { grid-template-columns:1fr; } nav { border-right:0; border-bottom:1px solid var(--line); } aside { border-left:0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>GTM Engine</h1><span id="chip-provider" class="chip">...</span><span id="chip-mode" class="chip" hidden>OFFLINE (cache only)</span>
+  <input id="problem" placeholder="Paste the problem statement here (shown on the title slide)" maxlength="400">
+  <span class="grow"></span><span id="chip-usage" class="chip" hidden></span>
+  <button class="hbtn" id="btn-save" hidden title="Standalone HTML file: works offline as a backup">Save HTML</button>
+  <button class="hbtn" id="btn-print" hidden>Print / PDF</button>
+  <button class="hbtn" id="btn-deck" hidden title="Animated deck of this run in a new tab (use Save as to keep a copy)">Animated deck</button>
+  <button class="hbtn pri" id="btn-present" hidden>Present (F5)</button>
+</header>
+<div id="present"><div class="stage"><div class="slide" id="slide"></div></div><div class="bottom"><button id="pv-prev">Prev</button><button id="pv-next">Next</button><span id="pv-count"></span><span class="grow"></span><span>Arrow keys / space to move, F for fullscreen, Esc to exit</span><button id="pv-close">Close</button></div></div>
+<div class="layout" id="layout">
+  <nav>
+    <h2>Workflows</h2><div id="wfs"></div>
+    <div id="form"></div>
+    <button class="run" id="run" disabled>Run</button>
+    <div class="sec runs" style="margin-top:22px"><h2>Recent runs</h2><div id="recent"></div></div>
+  </nav>
+  <main>
+    <div id="banner" class="banner" hidden>SYNTHETIC demo data - wiring test only. Not real results.</div>
+    <p id="desc">Pick a workflow, fill the form, press Run.</p>
+    <div class="jump" id="jump" hidden></div>
+    <div class="sec" id="sec-trace" hidden><h2>Live trace</h2><div class="trace" id="trace"></div></div>
+    <div class="sec" id="sec-proof" hidden><h2>Proof</h2><div class="stats" id="stats"></div><div class="limit" id="limit"></div></div>
+    <div class="sec" id="sec-report" hidden><h2>Report</h2><pre class="report" id="report"></pre></div>
+    <div class="sec" id="sec-sections" hidden></div>
+    <div class="sec" id="sec-results" hidden><div class="toolbar"><h2 style="margin:0">Results</h2><span class="grow"></span><a id="csv" href="#">Export CSV</a></div><div style="overflow-x:auto"><table id="tbl"><thead></thead><tbody></tbody></table></div></div>
+    <div id="error" class="err"></div>
+  </main>
+  <aside id="drawer"></aside>
+</div>
+<script>
+// Everything model- or web-derived is inserted with textContent. Never innerHTML.
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); kids.flat().forEach((k) => n.append(k)); return n; };
+const api = (p, o) => fetch(p, o).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; });
+let workflows = [], current = null, es = null, llmCalls = 0, toolCalls = 0;
+
+async function boot() {
+  const h = await api('/api/health');
+  $('chip-provider').textContent = `LLM: ${h.provider}`; if (h.provider === 'none') $('chip-provider').classList.add('bad');
+  $('chip-mode').hidden = !h.offline;
+  workflows = await api('/api/workflows');
+  const box = $('wfs'); box.replaceChildren();
+  workflows.forEach((w) => { const b = el('button', { className: 'wf', onclick: () => pick(w.id) }, el('b', { textContent: w.title }), el('span', { textContent: w.description })); b.dataset.id = w.id; box.append(b); });
+  refreshRecent();
+  const last = new URLSearchParams(location.search).get('run'); if (last) openRun(last);
+  else if (workflows[0]) pick(workflows[0].id);
+}
+
+function pick(id) {
+  current = workflows.find((w) => w.id === id);
+  document.querySelectorAll('.wf').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
+  $('desc').textContent = current.description;
+  const f = $('form'); f.replaceChildren();
+  current.inputs.forEach((i) => {
+    const common = { id: 'in_' + i.key, placeholder: i.placeholder || '' };
+    const node = i.type === 'textarea' ? el('textarea', { ...common, value: i.default ?? '' }) : el('input', { ...common, type: i.type === 'number' ? 'number' : 'text', step: 'any', value: i.default ?? '' });
+    f.append(el('label', { textContent: i.label + (i.required ? ' *' : '') }), node);
+  });
+  if (current.example) f.append(el('button', { className: 'ex', textContent: 'Fill example (illustrative inputs)', onclick: () => Object.entries(current.example).forEach(([k, v]) => { const n = $('in_' + k); if (n) n.value = v; }) }));
+  $('run').disabled = false;
+}
+
+function collect() { const o = {}; current.inputs.forEach((i) => { o[i.key] = $('in_' + i.key).value; }); return o; }
+
+function resetOutput() {
+  ['sec-trace', 'sec-proof', 'sec-report', 'sec-sections', 'sec-results'].forEach((s) => { $(s).hidden = true; });
+  $('trace').replaceChildren(); $('error').textContent = ''; $('banner').hidden = true; $('layout').classList.remove('drawer-open'); $('drawer').replaceChildren();
+  llmCalls = 0; toolCalls = 0; usage();
+  $('jump').hidden = true; ['btn-save', 'btn-print', 'btn-present', 'btn-deck'].forEach((b) => { $(b).hidden = true; });
+}
+function usage() { const c = $('chip-usage'); c.hidden = !(llmCalls || toolCalls); c.textContent = `${llmCalls} LLM calls - ${toolCalls} tool calls`; }
+
+async function start() {
+  if (!current) return;
+  resetOutput(); $('run').disabled = true; $('sec-trace').hidden = false;
+  try {
+    const { id } = await api('/api/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workflow: current.id, input: collect() }) });
+    history.replaceState(null, '', `?run=${id}`);
+    stream(id);
+  } catch (e) { $('error').textContent = e.message; $('run').disabled = false; }
+}
+
+const rows = {}; // step name -> trace row
+function line(cls, text, ms) { const r = el('div', { className: 'tr ' + cls }, el('span', { className: 'dot' }), el('span', { textContent: text }), el('span', { className: 'ms', textContent: ms || '' })); $('trace').append(r); $('trace').scrollTop = 1e9; return r; }
+
+function onEvent(ev) {
+  if (ev.type === 'step_start') rows[ev.name] = line('run', ev.name);
+  else if (ev.type === 'step_end' && rows[ev.name]) { rows[ev.name].className = 'tr ok'; rows[ev.name].children[1].textContent = `${ev.name} - ${ev.summary}`; rows[ev.name].children[2].textContent = (ev.ms / 1000).toFixed(1) + 's'; }
+  else if (ev.type === 'step_error') { if (rows[ev.name]) rows[ev.name].className = 'tr err'; line('sub err', ev.message); }
+  else if (ev.type === 'agent_step') line('sub', `${ev.loop} #${ev.i}: ${ev.thought}${ev.tool ? ` -> ${ev.tool}` : ' -> finish'}`);
+  else if (ev.type === 'critic') line('sub', `critic round ${ev.round}: ${ev.avg}/5${ev.pass ? ' passed' : ev.issues?.length ? ' - ' + ev.issues[0] : ''}`);
+  else if (ev.type === 'log') line('sub', ev.message);
+  else if (ev.type === 'llm') { llmCalls++; usage(); } else if (ev.type === 'tool') { toolCalls++; usage(); }
+}
+
+function stream(id) {
+  if (es) es.close();
+  Object.keys(rows).forEach((k) => delete rows[k]);
+  es = new EventSource(`/api/runs/${id}/events`);
+  es.onmessage = async (m) => {
+    const ev = JSON.parse(m.data); onEvent(ev);
+    if (ev.type === 'end') { es.close(); es = null; $('run').disabled = false; await finishRun(id); refreshRecent(); }
+  };
+  es.onerror = () => { if (es) { es.close(); es = null; } $('run').disabled = false; };
+}
+
+async function openRun(id) {
+  resetOutput(); $('sec-trace').hidden = false;
+  try { const run = await api('/api/runs/' + id); const w = workflows.find((x) => x.id === run.workflow); if (w) pick(w.id); (run.events || []).forEach(onEvent); await finishRun(id, run); } catch (e) { $('error').textContent = e.message; }
+}
+
+async function finishRun(id, preloaded) {
+  const run = preloaded || await api('/api/runs/' + id);
+  if (run.status === 'failed') { $('error').textContent = 'Run failed: ' + run.error; return; }
+  const r = run.result; if (!r) return;
+  $('banner').hidden = !r.synthetic;
+  if (r.proof) {
+    $('sec-proof').hidden = false; $('stats').replaceChildren(...(r.proof.stats || []).map((s) => el('div', { className: 'stat' }, el('b', { textContent: s.value }), el('span', { textContent: s.label }))));
+    $('limit').textContent = r.proof.limitation ? 'Limitation: ' + r.proof.limitation : '';
+  }
+  if (r.report) { $('sec-report').hidden = false; $('report').textContent = r.report; }
+  renderSections(r.sections);
+  table(r, id);
+  afterRender();
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, text) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); if (text != null) n.textContent = text; return n; };
+function renderSections(list) {
+  const box = $('sec-sections'); box.replaceChildren(); if (!list || !list.length) { box.hidden = true; return; } box.hidden = false;
+  list.forEach((s) => {
+    const card = el('div', { className: 'card' }, el('h3', { textContent: s.title }));
+    if (s.kind === 'bullets') card.append(el('ul', {}, (s.items || []).map((t) => el('li', { textContent: t }))));
+    else if (s.kind === 'table') card.append(el('div', { style: 'overflow-x:auto' }, el('table', {}, el('thead', {}, el('tr', {}, s.columns.map((c) => el('th', { textContent: c })))), el('tbody', {}, s.rows.map((r) => el('tr', {}, r.map((c) => el('td', { textContent: String(c) }))))))));
+    else if (s.kind === 'review') {
+      const ans = {}, form = el('div', {}), who = el('input', { placeholder: 'Your name (required)', style: 'margin:6px 0;display:block' }), note = el('textarea', { placeholder: 'Optional comment', rows: 3, style: 'width:100%' }), msg = el('div', { style: 'margin:6px 0' }), hist = el('ul', {}, (s.reviews || []).map((r) => el('li', { textContent: r.at.slice(0, 10) + ' ' + r.reviewer + ': ' + Object.entries(r.answers).map(([k, v]) => k + '=' + v).join(', ') + (r.comment ? ' | ' + r.comment : '') })));
+      s.questions.forEach(([k, q]) => { const sel = el('select', { onchange: () => { ans[k] = sel.value; } }, [el('option', { value: '', textContent: 'Select...' }), ...s.verdicts.map((v) => el('option', { value: v, textContent: v }))]); form.append(el('div', { style: 'margin:6px 0' }, el('label', { textContent: q + ' ' }), sel)); });
+      const btn = el('button', { textContent: 'Save review', onclick: async () => { try { const clean = Object.fromEntries(Object.entries(ans).filter(([, v]) => v)); const r = await api('/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: s.account, reviewer: who.value, answers: clean, comment: note.value }) }); hist.append(el('li', { textContent: r.at.slice(0, 10) + ' ' + r.reviewer + ': saved' })); msg.textContent = 'Saved. Thank you.'; } catch (e) { msg.textContent = 'Not saved: ' + e.message; } } });
+      card.append(el('p', { textContent: s.note || '' }), form, who, note, btn, msg, el('h4', { textContent: 'Reviews on file (' + (s.reviews || []).length + ')' }), hist);
+    }
+    else if (s.kind === 'heatmap') {
+      const flat = s.values.flat(), lo = Math.min(...flat), hi = Math.max(...flat), span = hi - lo || 1;
+      const t = el('table', { className: 'hm' }, el('thead', {}, el('tr', {}, el('th', { textContent: s.yLabel + ' / ' + s.xLabel }), s.xs.map((x) => el('th', { textContent: x })))),
+        el('tbody', {}, s.values.map((row, yi) => el('tr', {}, el('th', { textContent: s.ys[yi] }), row.map((v, xi) => { const bad = s.threshold != null && v < s.threshold; const l = 94 - ((v - lo) / span) * 38; return el('td', { textContent: s.labels[yi][xi], style: 'background:' + (bad ? 'hsl(0,60%,' + Math.max(l, 82) + '%)' : 'hsl(150,40%,' + l + '%)') }); })))));
+      card.append(el('div', { style: 'overflow-x:auto' }, t));
+    } else if (s.kind === 'bars') {
+      const max = Math.max(...s.items.flatMap((i) => [Math.abs(i.down), Math.abs(i.up)])) || 1;
+      s.items.forEach((i) => { const track = el('div', { className: 'track' }, el('div', { className: 'mid' })); const w = (v) => (Math.abs(v) / max) * 50; const neg = el('div', { className: 'neg' }), pos = el('div', { className: 'pos' });
+        const set = (n, v) => { n.style.width = w(v) + '%'; n.style.left = (v < 0 ? 50 - w(v) : 50) + '%'; }; set(neg, Math.min(i.down, i.up)); set(pos, Math.max(i.down, i.up)); if (Math.min(i.down, i.up) >= 0) neg.style.width = '0'; if (Math.max(i.down, i.up) <= 0) pos.style.width = '0';
+        track.append(neg, pos); card.append(el('div', { className: 'bar' }, el('span', { textContent: i.label }), track)); });
+    } else if (s.kind === 'quad') {
+      const W = 520, H = 340, m = 44, pw = W - m - 10, ph = H - m - 12, X = (v) => m + ((v - 0.5) / 5) * pw, Y = (v) => 12 + ph - ((v - 0.5) / 5) * ph;
+      const g = svg('svg', { class: 'quad', viewBox: '0 0 ' + W + ' ' + H, width: '100%', style: 'max-width:560px' });
+      [[0, 0, 'tl'], [1, 0, 'tr'], [0, 1, 'bl'], [1, 1, 'br']].forEach(([cx, cy], k) => { g.append(svg('rect', { x: m + cx * pw / 2, y: 12 + cy * ph / 2, width: pw / 2, height: ph / 2, fill: k === 1 ? '#e6f2ec' : '#f6f6f4', stroke: '#d8dadd' })); g.append(svg('text', { x: m + cx * pw / 2 + 6, y: 12 + cy * ph / 2 + 15, 'font-weight': 700 }, s.quadrants[k])); });
+      s.points.forEach((p) => { g.append(svg('circle', { cx: X(p.x), cy: Y(p.y), r: 6, fill: '#1f6f50' })); g.append(svg('text', { x: X(p.x) + 9, y: Y(p.y) + 4 }, p.label.slice(0, 30))); });
+      g.append(svg('text', { x: m + pw / 2 - 60, y: H - 6 }, s.xLabel)); const yl = svg('text', { x: 10, y: 12 + ph / 2, transform: 'rotate(-90 10 ' + (12 + ph / 2) + ')' }, s.yLabel); g.append(yl);
+      card.append(g);
+    }
+    else if (s.kind === 'graph') {
+      const W = 900, H = 440, g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', style: 'min-width:760px;max-width:940px;font-family:inherit' });
+      const P = { co: [600, 230], economic: [600, 60], champion: [400, 230], technical: [800, 230], risk: [600, 400], x0: [790, 370], x1: [410, 380] }, pos = {};
+      s.graph.nodes.forEach((n, i) => { pos[n.id] = P[n.id] || (n.type === 'signal' ? [120, 40 + (s.graph.nodes.filter((m, j) => m.type === 'signal' && j < i).length) * 62] : [450, 430]); });
+      const col = { verified: '#1f6f50', rule: '#3b6ea8', hypothesis: '#999' };
+      s.graph.edges.forEach((e) => { const [x1, y1] = pos[e.from] || [0, 0], [x2, y2] = pos[e.to] || [0, 0]; g.append(svg('line', { x1: x1 + (e.from.startsWith('S') ? 110 : 0), y1, x2, y2, stroke: col[e.kind] || '#999', 'stroke-width': 1.5, 'stroke-dasharray': e.kind === 'hypothesis' ? '5 4' : '' })); g.append(svg('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 3, 'font-size': 10, fill: '#555', 'text-anchor': 'middle' }, e.label)); });
+      s.graph.nodes.forEach((n) => { const [x, y] = pos[n.id], w = n.type === 'signal' ? 220 : n.type === 'company' ? 120 : 176, hgt = n.type === 'signal' ? 50 : 54;
+        const fill = { company: '#1a1a1a', person: '#e6f2ec', missing: '#f4f4f4', extra: '#fdf3df', signal: '#e8f0fa' }[n.type], stroke = { company: '#1a1a1a', person: '#1f6f50', missing: '#aaa', extra: '#c58a1a', signal: '#3b6ea8' }[n.type];
+        g.append(svg('rect', { x: n.type === 'signal' ? x : x - w / 2, y: y - hgt / 2, width: w, height: hgt, rx: 8, fill, stroke, 'stroke-dasharray': n.type === 'missing' ? '4 3' : '' }));
+        const tx = n.type === 'signal' ? x + 8 : x, anchor = n.type === 'signal' ? 'start' : 'middle', c = n.type === 'company' ? '#fff' : '#1a1a1a';
+        g.append(svg('text', { x: tx, y: y - 12, 'text-anchor': anchor, 'font-size': 10, fill: n.type === 'company' ? '#ddd' : '#666' }, (n.role || '').slice(0, 34)));
+        g.append(svg('text', { x: tx, y: y + 3, 'text-anchor': anchor, 'font-size': 12, 'font-weight': 600, fill: c }, n.label.slice(0, 30)));
+        if (n.dept) g.append(svg('text', { x: tx, y: y + 17, 'text-anchor': anchor, 'font-size': 9, fill: '#666' }, (n.dept + (n.influence && n.influence !== '-' ? ' | ' + n.influence.split(' (')[0] : '')).slice(0, 40))); });
+      card.append(el('div', { style: 'overflow-x:auto' }, g));
+    }
+    if (s.note) card.append(el('div', { className: 'note', textContent: s.note }));
+    box.append(card);
+  });
+}
+
+function table(r, id) {
+  $('sec-results').hidden = false; $('csv').href = `/api/runs/${id}/export.csv`;
+  const cols = r.columns || Object.keys(r.rows[0] || {}).filter((k) => !['evidence', 'breakdown'].includes(k));
+  $('tbl').tHead.replaceChildren(el('tr', {}, cols.map((c) => el('th', { textContent: c }))));
+  const body = $('tbl').tBodies[0]; body.replaceChildren();
+  if (!r.rows.length) { body.append(el('tr', {}, el('td', { colSpan: cols.length, className: 'empty', textContent: 'No rows - nothing passed the evidence checks.' }))); return; }
+  r.rows.forEach((row, i) => {
+    const tr = el('tr', { className: 'row' }, cols.map((c) => el('td', { textContent: row[c] ?? '' })));
+    tr.onclick = () => { document.querySelectorAll('tr.row.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); drawer(row); };
+    body.append(tr); if (i === 0) tr.click();
+  });
+}
+
+function drawer(r) {
+  $('layout').classList.add('drawer-open'); const d = $('drawer'); d.replaceChildren();
+  d.append(el('h3', { textContent: r.name || 'Row' }), el('div', { className: 'sub', textContent: r.why_now || '' }));
+  if (r.embed && /^https:\/\/www\.youtube\.com\/embed\/[\w-]{11}\?/.test(r.embed)) d.append(el('iframe', { src: r.embed, allow: 'encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin' }));
+  if (r.draft) d.append(el('h3', { textContent: 'Draft', style: 'margin-top:14px;font-size:14px' }), el('pre', { textContent: r.draft }));
+  d.append(el('h3', { textContent: 'Evidence', style: 'margin-top:14px;font-size:14px' }));
+  (r.evidence || []).forEach((e) => {
+    const link = e.url && /^https?:\/\//.test(e.url) ? el('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer', textContent: e.url }) : '';
+    d.append(el('div', { className: 'ev' }, e.tag ? el('span', { className: 'tag ' + e.tag, textContent: e.tag }) : '', ' ', el('b', { textContent: e.claim || '' }),
+      e.quote ? el('small', { textContent: `"${e.quote}"${e.date ? ' - ' + e.date : ''}` }) : '', link));
+  });
+  if (!(r.evidence || []).length) d.append(el('div', { className: 'empty', textContent: 'No evidence attached.' }));
+  if (r.breakdown) d.append(el('h3', { textContent: 'Score breakdown', style: 'margin-top:14px;font-size:14px' }), el('pre', { textContent: JSON.stringify(r.breakdown, null, 2) }));
+}
+
+async function refreshRecent() {
+  try { const list = await api('/api/runs'); $('recent').replaceChildren(...list.slice(0, 8).map((r) => el('button', { onclick: () => openRun(r.id), textContent: `${r.workflow} - ${r.status}${r.rows != null ? ` - ${r.rows} rows` : ''}` }))); } catch { /* ignore */ }
+}
+
+// ---- demo helpers: jump chips, present mode, save-as-HTML, print ----
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const problem = () => $('problem').value.trim();
+function blocks() { // [title, node] in reading order
+  const b = []; const first = document.querySelector('#sec-sections .card:first-child'); if (first && /^The answer/.test(first.querySelector('h3').textContent)) b.push([first.querySelector('h3').textContent, first]); if (!$('sec-proof').hidden) b.push(['Proof', $('sec-proof')]); if (!$('sec-report').hidden) b.push(['Report', $('sec-report')]);
+  document.querySelectorAll('#sec-sections .card').forEach((c) => c !== first && b.push([c.querySelector('h3').textContent, c]));
+  if (!$('sec-results').hidden) b.push(['Results', $('sec-results')]); return b;
+}
+function afterRender() {
+  const bl = blocks(); if (!bl.length) return;
+  $('jump').replaceChildren(...bl.map(([t, n]) => el('button', { textContent: t.length > 34 ? t.slice(0, 33) + '...' : t, onclick: () => n.scrollIntoView({ behavior: 'smooth', block: 'start' }) }))); $('jump').hidden = false;
+  ['btn-save', 'btn-print', 'btn-present', 'btn-deck'].forEach((b) => { $(b).hidden = false; });
+}
+let slides = [], si = 0;
+function openPresent() {
+  slides = [el('div', { className: 'card title' }, el('h3', { textContent: current ? current.title : 'GTM Engine' }), el('p', { textContent: problem() || (current ? current.description : '') }))];
+  blocks().forEach(([, n]) => { const c = n.cloneNode(true); c.hidden = false; c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); c.querySelectorAll('a').forEach((a) => a.remove()); slides.push(c); });
+  si = 0; $('present').classList.add('on'); showSlide();
+}
+function showSlide() { $('slide').replaceChildren(slides[si]); $('pv-count').textContent = (si + 1) + ' / ' + slides.length; $('present').querySelector('.stage').scrollTop = 0; }
+const closePresent = () => { $('present').classList.remove('on'); if (document.fullscreenElement) document.exitFullscreen(); };
+const step = (d) => { si = Math.max(0, Math.min(slides.length - 1, si + d)); showSlide(); };
+function saveHtml() {
+  const css = document.querySelector('style').textContent, body = blocks().map(([, n]) => n.outerHTML.replace(/ hidden=""/g, '')).join('');
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(current ? current.title : 'GTM') + '</title><style>' + css + '</style></head><body><main style="max-width:1100px;margin:auto;padding:24px"><h1>' + esc(current ? current.title : 'GTM') + '</h1><p>' + esc(problem()) + '</p>' + body + '</main></body></html>';
+  const a = el('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: (current ? current.id : 'gtm') + '-report.html' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('problem').value = localStorage.getItem('problem') || ''; $('problem').oninput = () => localStorage.setItem('problem', $('problem').value);
+$('btn-deck').onclick = () => { const id = new URLSearchParams(location.search).get('run'); if (id) window.open('/api/runs/' + id + '/deck?problem=' + encodeURIComponent(problem()), '_blank'); };
+$('btn-present').onclick = openPresent; $('btn-save').onclick = saveHtml; $('btn-print').onclick = () => window.print();
+$('pv-prev').onclick = () => step(-1); $('pv-next').onclick = () => step(1); $('pv-close').onclick = closePresent;
+document.addEventListener('keydown', (e) => {
+  const on = $('present').classList.contains('on');
+  if (e.key === 'F5' && !$('btn-present').hidden) { e.preventDefault(); on ? closePresent() : openPresent(); return; }
+  if (!on) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); step(1); } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); step(-1); }
+  else if (e.key === 'Escape') closePresent(); else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : $('present').requestFullscreen?.(); }
+});
+
+$('run').onclick = start;
+boot().catch((e) => { $('error').textContent = 'Cannot reach the backend: ' + e.message; });
+</script>
+</body>
+</html>

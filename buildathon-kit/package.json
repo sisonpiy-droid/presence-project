@@ -1,0 +1,18 @@
+{
+  "name": "buildathon-kit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency starter kit for the 10 Dec GTM buildathon: cache, JSON-schema LLM wrapper, scoring, funnel calculator, key checker, results viewer.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/kit.test.mjs test/engine.test.mjs",
+    "check-keys": "node --env-file=.env scripts/check-keys.mjs",
+    "start": "node --env-file=.env server/index.js",
+    "dev:mock": "node scripts/dev-mock.mjs",
+    "example": "node scripts/run-example.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}

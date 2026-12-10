@@ -1,0 +1,7 @@
+.env
+.cache/
+runs/
+out/
+node_modules/
+data/raw/
+data/abm-memory/

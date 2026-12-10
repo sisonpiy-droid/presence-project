@@ -1,0 +1,14 @@
+{
+  "_note": "SYNTHETIC wiring-test data ONLY. Fictional companies. Never show this in a demo or call it proof.",
+  "now": "2026-12-10T12:00:00Z",
+  "candidates": [
+    { "id": "c1", "name": "Acme Ledger (fictional)", "signals": [
+      { "family": "hiring", "strength": "strong", "date": "2026-12-01", "confidence": 0.9, "claim": "Hiring 3 SDRs", "url": "https://example.test/jobs/1" },
+      { "family": "funding", "strength": "strong", "date": "2026-11-20", "confidence": 0.8, "claim": "Raised a seed round", "url": "https://example.test/news/1" } ] },
+    { "id": "c2", "name": "Brightpath Pay (fictional)", "signals": [
+      { "family": "review", "strength": "medium", "date": "2026-10-01", "confidence": 0.7, "claim": "Complained about a competitor", "url": "https://example.test/review/9" } ] },
+    { "id": "c3", "name": "Northwind Capital (fictional)", "signals": [
+      { "family": "hiring", "strength": "strong", "date": "2025-01-05", "confidence": 0.9, "claim": "Stale job post", "url": "https://example.test/jobs/old" },
+      { "family": "news", "strength": "weak", "claim": "No URL and no quote", "confidence": 0.9 } ] }
+  ]
+}

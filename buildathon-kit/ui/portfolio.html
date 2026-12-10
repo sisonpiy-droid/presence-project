@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RevRag ABM Orchestrator</title>
+<style>
+  :root { --ink:#17191e; --mute:#667085; --line:#e4e7ec; --bg:#f8f8f6; --card:#fff; --acc:#1d5c4a; --acc2:#e6efec; --warn:#93580a; --warn2:#fdf1dc; --bad:#a3302b; --bad2:#fbe9e7; --blue:#3a4aa3; --blue2:#e8ebfa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 "Inter",system-ui,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
+  a { color:var(--acc); }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  header { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:22px; padding:0 28px; height:54px; background:var(--card); border-bottom:1px solid var(--line); }
+  .brand { font-weight:650; letter-spacing:-.01em; } .brand span { color:var(--mute); font-weight:400; }
+  nav.top { display:flex; gap:4px; height:100%; }
+  nav.top button { border:0; background:none; padding:0 14px; color:var(--mute); border-bottom:2px solid transparent; height:100%; }
+  nav.top button:hover { color:var(--ink); } nav.top button.on { color:var(--acc); border-color:var(--acc); font-weight:600; }
+  .grow { flex:1; }
+  .pill { font-size:11.5px; padding:2px 9px; border-radius:99px; background:var(--acc2); color:var(--acc); white-space:nowrap; font-weight:550; }
+  .pill.warn { background:var(--warn2); color:var(--warn); } .pill.bad { background:var(--bad2); color:var(--bad); } .pill.blue { background:var(--blue2); color:var(--blue); } .pill.grey { background:#eef0f3; color:var(--mute); }
+  main { max-width:1240px; margin:0 auto; padding:26px 28px 80px; }
+  h1 { font-size:24px; letter-spacing:-.02em; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 10px; } h3 { font-size:13px; margin:0 0 6px; }
+  .sub { color:var(--mute); margin:0 0 18px; }
+  .eyebrow { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); }
+  .crumbs { font-size:13px; color:var(--mute); margin-bottom:12px; display:flex; gap:6px; align-items:center; }
+  .crumbs button { border:0; background:none; padding:0; color:var(--acc); } .crumbs button:hover { text-decoration:underline; }
+  .grid { display:grid; gap:14px; } .g4 { grid-template-columns:repeat(4,minmax(0,1fr)); } .g3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .g2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .metric b { display:block; font-size:26px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; } .metric span { color:var(--mute); font-size:12.5px; }
+  .modebar { display:grid; grid-template-columns:150px 1fr 34px; gap:10px; align-items:center; margin:7px 0; font-size:13px; }
+  .track { height:8px; background:#eef0f3; border-radius:4px; overflow:hidden; } .fill { height:100%; background:var(--acc); border-radius:4px; width:0; }
+  .opp { cursor:pointer; transition:border-color .15s, box-shadow .15s; } .opp:hover { border-color:var(--acc); box-shadow:0 2px 10px rgba(20,60,45,.08); }
+  .opp .rank { font-size:12px; color:var(--mute); } .opp h3 { font-size:16px; margin:2px 0 6px; } .opp p { margin:6px 0; color:var(--mute); font-size:13px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:18px 0 10px; }
+  .toolbar input, .toolbar select { padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); }
+  .toolbar input { min-width:230px; }
+  table { border-collapse:collapse; width:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:13px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); background:#fbfbfa; font-weight:600; white-space:nowrap; }
+  th.sort { cursor:pointer; user-select:none; } th.sort:hover { color:var(--ink); }
+  tbody tr:last-child td { border-bottom:0; } tr.row { cursor:pointer; transition:background .12s; } tr.row:hover { background:#f3f7f5; }
+  .tablewrap { overflow-x:auto; }
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin:16px 0 20px; overflow-x:auto; }
+  .tabs button { border:0; background:none; padding:10px 16px; color:var(--mute); border-bottom:2px solid transparent; white-space:nowrap; }
+  .tabs button:hover { color:var(--ink); } .tabs button.on { color:var(--acc); border-color:var(--acc); font-weight:600; }
+  .btn { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:7px 13px; transition:transform .1s, border-color .15s; }
+  .btn:hover { border-color:var(--acc); color:var(--acc); } .btn:active { transform:scale(.97); }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; } .btn.pri:hover { color:#fff; opacity:.92; }
+  .kv { display:grid; grid-template-columns:200px 1fr; gap:6px 18px; } .kv dt { color:var(--mute); font-size:12.5px; } .kv dd { margin:0; }
+  .note { color:var(--mute); font-size:12.5px; margin-top:8px; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; font-size:12px; }
+  ul.plain { margin:0; padding-left:18px; } ul.plain li { margin:5px 0; }
+  .tl { display:grid; grid-template-columns:200px repeat(4,minmax(0,1fr)); gap:8px; align-items:stretch; }
+  .tl .h { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); padding:4px 2px; }
+  .tl .who { font-weight:600; font-size:13px; padding:10px 0; } .tl .cell { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12.5px; min-height:44px; }
+  .tl .cell.empty { background:transparent; border-style:dashed; color:#b8bec8; } .tl .cell.blocked { background:var(--warn2); border-color:#ecd5a8; }
+  .tl .cell div { margin:2px 0; }
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:min(480px,92vw); background:var(--card); border-left:1px solid var(--line); box-shadow:-8px 0 30px rgba(0,0,0,.08); z-index:40; padding:22px; overflow:auto; transform:translateX(100%); }
+  .scrim { position:fixed; inset:0; background:rgba(15,20,25,.28); z-index:35; opacity:0; }
+  .modal { position:fixed; z-index:50; left:50%; top:50%; width:min(640px,92vw); max-height:84vh; overflow:auto; background:var(--card); border-radius:12px; padding:22px; box-shadow:0 20px 60px rgba(0,0,0,.2); transform:translate(-50%,-50%); }
+  pre.msg { white-space:pre-wrap; font:13px/1.55 inherit; background:#f6f7f8; border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .field { margin:12px 0; } .field label { display:block; font-size:13px; font-weight:550; margin-bottom:4px; }
+  .field select, .field input, .field textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; z-index:60; font-size:13px; }
+  .empty { color:var(--mute); padding:28px 0; text-align:center; }
+  .gauge { display:flex; align-items:center; gap:8px; } .gauge .track { width:70px; }
+  @media (max-width:900px) { .g4,.g3,.g2 { grid-template-columns:1fr; } .tl { grid-template-columns:1fr; } .kv { grid-template-columns:1fr; } header { padding:0 14px; gap:10px; } main { padding:18px 14px 60px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">RevRag <span>ABM Orchestrator</span></div>
+  <nav class="top" id="topnav"></nav>
+  <span class="grow"></span>
+  <span class="pill grey" id="gen"></span>
+</header>
+<main id="view" aria-live="polite"></main>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script>
+'use strict';
+// Every string from data is inserted with textContent / createTextNode. Never innerHTML.
+const h = (tag, p = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(p || {})) { if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v); } kids.flat(Infinity).forEach((k) => { if (k !== null && k !== undefined && k !== false) n.append(k.nodeType ? k : document.createTextNode(String(k))); }); return n; };
+const $v = document.getElementById('view');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, G = window.gsap, hasG = !!G && !RM;
+if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
+let DATA = null, ctx = null, localRev = {}, serverUp = null;
+try { localRev = JSON.parse(localStorage.getItem('abm-reviews') || '{}'); } catch (e) { localRev = {}; }
+const MODES = ['TRIGGER-LED', 'PROBLEM-LED', 'EXPLORATORY', 'DEPRIORITISED'];
+const MODE_NOTE = { 'TRIGGER-LED': 'Strong recent trigger plus a problem', 'PROBLEM-LED': 'Evidence of a problem, no timing anchor', EXPLORATORY: 'Fit established, evidence thin: discovery call', DEPRIORITISED: 'No established ICP or no usable evidence' };
+const Q = [['real_problem', 'Is this a real business problem?'], ['workflow', 'Is this the correct workflow?'], ['capability', 'Is this the correct RevRag capability?'], ['stakeholder', 'Is this the right stakeholder?'], ['question', 'Is the discovery question commercially useful?'], ['approach', 'Would you approach this account?']];
+const VERDICTS = ['Agree', 'Partially agree', 'Disagree', 'Needs more information'];
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const sec = (a, t) => (a.sections || []).find((s) => s.title.startsWith(t));
+const rows = (a, t) => { const s = sec(a, t); return s && s.rows ? s.rows : []; };
+const items = (a, t) => { const s = sec(a, t); return s && s.items ? s.items : []; };
+const acct = (n) => DATA.accounts.find((a) => a.name === n);
+const revs = (a) => localRev[a.name] || [];
+const pillFor = (v) => /^(HIGH|FULLY VERIFIED|VERIFIED)/.test(v) ? '' : /^(MEDIUM|HISTORICAL|PARTIAL|LIKELY)/.test(v) ? 'warn' : /^(NOT|LOW|NONE|CONTRADICTED|UNVERIFIED|DEPRI)/.test(v) ? 'bad' : 'grey';
+const pill = (t, c) => h('span', { class: 'pill ' + (c === undefined ? pillFor(String(t)) : c) }, t);
+const url = (t) => /^https?:\/\//.test(String(t));
+
+// ---------- animation helpers (all scoped to one gsap.context; reverted on route change) ----------
+const anim = (fn) => { if (!hasG) return; try { ctx.add(fn); } catch (e) { console.warn('anim skipped', e); } };
+const reveal = (root, sel, o = {}) => anim(() => G.from(root.querySelectorAll(sel), { opacity: 0, y: 10, duration: .38, stagger: .045, ease: 'power2.out', clearProps: 'all', ...o }));
+const counter = (node, to, suffix = '') => { setTimeout(() => { node.textContent = to + suffix; }, 1400); /* safety net if the tab is throttled */ if (!hasG) { node.textContent = to + suffix; return; } anim(() => { const o = { v: 0 }; G.to(o, { v: to, duration: .9, ease: 'power2.out', onUpdate: () => { node.textContent = Math.round(o.v) + suffix; }, onComplete: () => { node.textContent = to + suffix; } }); }); };
+const rowsIn = (root) => anim(() => { if (window.ScrollTrigger) ScrollTrigger.batch(root.querySelectorAll('tbody tr'), { start: 'top 96%', once: true, onEnter: (b) => G.from(b, { opacity: 0, y: 8, duration: .3, stagger: .03, clearProps: 'all' }) }); });
+function mount(node, setup) { // swap the view; clean up the previous context first
+  if (ctx) ctx.revert();
+  ctx = hasG ? G.context(() => {}) : { add() {}, revert() {} };
+  $v.replaceChildren(node); window.scrollTo(0, 0);
+  if (hasG) anim(() => G.from(node, { opacity: 0, y: 8, duration: .28, ease: 'power1.out', clearProps: 'all' }));
+  setup && setup(node);
+}
+function toast(t) { const n = h('div', { class: 'toast', role: 'status' }, t); document.body.append(n); setTimeout(() => n.remove(), 2600); }
+
+// ---------- overlays ----------
+let overlay = null;
+function closeOverlay() { if (!overlay) return; const o = overlay; overlay = null; const done = () => o.forEach((n) => n.remove()); if (hasG) G.to(o, { opacity: 0, duration: .15 }); setTimeout(done, hasG ? 170 : 0); document.removeEventListener('keydown', escKey); }
+const escKey = (e) => { if (e.key === 'Escape') closeOverlay(); };
+function openDrawer(title, body) {
+  closeOverlay();
+  const scrim = h('div', { class: 'scrim', onclick: closeOverlay }), d = h('aside', { class: 'drawer', role: 'dialog', 'aria-label': title }, h('div', { style: 'display:flex;justify-content:space-between;gap:10px;align-items:start' }, h('h2', {}, title), h('button', { class: 'btn', onclick: closeOverlay, 'aria-label': 'Close' }, 'Close')), body);
+  document.body.append(scrim, d); overlay = [scrim, d]; document.addEventListener('keydown', escKey);
+  if (hasG) { G.to(scrim, { opacity: 1, duration: .2 }); G.to(d, { x: 0, duration: .28, ease: 'power3.out' }); setTimeout(() => { scrim.style.opacity = 1; d.style.transform = 'none'; }, 700); } else { scrim.style.opacity = 1; d.style.transform = 'none'; }
+  d.querySelector('button').focus();
+}
+function openModal(title, body) {
+  closeOverlay();
+  const scrim = h('div', { class: 'scrim', onclick: closeOverlay }), m = h('div', { class: 'modal', role: 'dialog', 'aria-label': title }, h('div', { style: 'display:flex;justify-content:space-between;gap:10px' }, h('h2', {}, title), h('button', { class: 'btn', onclick: closeOverlay }, 'Close')), body);
+  document.body.append(scrim, m); overlay = [scrim, m]; document.addEventListener('keydown', escKey);
+  if (hasG) { G.to(scrim, { opacity: 1, duration: .18 }); G.fromTo(m, { opacity: 0, scale: .97 }, { opacity: 1, scale: 1, duration: .22, ease: 'power2.out' }); setTimeout(() => { scrim.style.opacity = 1; m.style.opacity = 1; }, 600); } else scrim.style.opacity = 1;
+  m.querySelector('button').focus();
+}
+
+// ---------- generic table with working search/filter ----------
+function table(cols, data, o = {}) {
+  const wrap = h('div', { class: 'tablewrap' }), tb = h('tbody'), tbl = h('table', {}, h('thead', {}, h('tr', {}, cols.map((c) => h('th', {}, c)))), tb);
+  data.forEach((r) => { const tr = h('tr', o.onRow ? { class: 'row', tabindex: 0, onclick: () => o.onRow(r), onkeydown: (e) => { if (e.key === 'Enter') o.onRow(r); } } : {}); r.forEach((c, i) => tr.append(h('td', {}, o.cell ? o.cell(c, i, r) : cellText(c)))); tb.append(tr); });
+  wrap.append(tbl); return wrap;
+}
+function cellText(c) { const s = String(c == null ? '' : c); if (url(s)) return h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s.replace(/^https?:\/\/(www\.)?/, '').slice(0, 46)); if (s.length > 360) return s.slice(0, 357) + '...'; return s; }
+
+// ---------- routing ----------
+const routes = { '': portfolio, portfolio, changes, method };
+function route() {
+  closeOverlay();
+  const [r, a, t] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  document.querySelectorAll('#topnav button').forEach((b) => b.classList.toggle('on', b.dataset.r === (r === 'account' ? 'portfolio' : r || 'portfolio')));
+  if (r === 'account' && a) { const ac = acct(a); return ac ? accountPage(ac, t || 'overview') : notFound(a); }
+  (routes[r] || portfolio)();
+}
+const go = (p) => { if (location.hash === '#/' + p) route(); else location.hash = '#/' + p; };
+function notFound(a) { mount(h('div', { class: 'empty' }, 'No account named "' + a + '".', h('br'), h('button', { class: 'btn', onclick: () => go('portfolio') }, 'Back to portfolio'))); }
+
+// ---------- A. portfolio ----------
+const P = { q: '', mode: 'ALL', prio: 'ALL', val: 'ALL', sort: 'score' };
+function needsVal(a) { return revs(a).length === 0; }
+function portfolio() {
+  const acs = DATA.accounts, by = (f) => acs.filter(f).length;
+  const root = h('div');
+  root.append(h('h1', {}, 'Portfolio'), h('p', { class: 'sub' }, 'Which of the 14 accounts deserve attention, why, and what still needs a human. Scores rank discovery priority; they are not closing probabilities.'));
+  const m = [['Accounts', acs.length], ['Worth a first conversation', by((a) => a.run.view.discovery)], ['Evidence-backed buying opportunities', by((a) => a.run.view.evidenceBacked)], ['Awaiting sales validation', by(needsVal)]];
+  root.append(h('div', { class: 'grid g4', id: 'metrics' }, m.map(([l, v]) => h('div', { class: 'card metric' }, h('b', { 'data-to': v }, hasG ? 0 : v), h('span', {}, l)))));
+  const modes = h('div', { class: 'card' }, h('h2', {}, 'By account mode'), MODES.map((md) => { const n = by((a) => a.run.assess.mode === md); return h('div', { class: 'modebar', title: MODE_NOTE[md] }, h('span', {}, md), h('div', { class: 'track' }, h('div', { class: 'fill', 'data-w': (n / acs.length * 100).toFixed(1), style: 'width:' + (hasG ? 0 : n / acs.length * 100) + '%' })), h('b', {}, n)); }), h('p', { class: 'note' }, 'No account is evidence-backed today: that is what the data supports.'));
+  const ps = h('div', { class: 'card' }, h('h2', {}, 'PUSH vs PULL signals'), h('div', { class: 'tablewrap' }, table(['Axis', 'Accounts with moderate-or-strong signal', 'Meaning'], [['PUSH', by((a) => /MODERATE|STRONG/.test(a.run.assess.pushStrength)), 'A problem is evidenced (friction, complaints, drop-off)'], ['PULL', by((a) => /MODERATE|STRONG/.test(a.run.assess.pullStrength)), 'An initiative is evidenced (launch, hiring, partnership)'], ['Both', by((a) => /MODERATE|STRONG/.test(a.run.assess.pushStrength) && /MODERATE|STRONG/.test(a.run.assess.pullStrength)), 'Problem plus initiative on the same capability']])));
+  root.append(h('div', { class: 'grid g2', style: 'margin-top:14px' }, modes, ps));
+  const top = acs.filter((a) => a.run.assess.mode !== 'DEPRIORITISED').sort((a, b) => b.run.assess.score - a.run.assess.score).slice(0, 3);
+  root.append(h('h2', { style: 'margin:26px 0 10px' }, 'Top opportunities'), h('div', { class: 'grid g3', id: 'tops' }, top.map((a, i) => h('div', { class: 'card opp', tabindex: 0, onclick: () => go('account/' + encodeURIComponent(a.name)), onkeydown: (e) => e.key === 'Enter' && go('account/' + encodeURIComponent(a.name)) },
+    h('div', { class: 'rank' }, '#' + (i + 1) + ' · ' + a.run.assess.mode), h('h3', {}, a.name), h('div', {}, pill(a.run.assess.priority + ' ' + a.run.assess.score), ' ', pill('ICP ' + a.run.assess.icpScore, 'grey'), ' ', needsVal(a) ? pill('Needs validation', 'warn') : pill('Reviewed', '')),
+    h('p', {}, 'Why: ' + a.run.view.evidence.replace(/^[A-Z ]+: /, '').slice(0, 130) + '. ' + (a.run.view.evidenceBacked ? '' : 'No observed problem or buying intent yet.')), h('p', {}, 'Workflow: ' + a.run.view.useCase.split(' (')[0])))),
+    h('p', { class: 'note' }, 'Recommended demo account: ', h('a', { href: '#/account/Policybazaar' }, 'Policybazaar')));
+  // changes from memory
+  const ch = DATA.changes && DATA.changes.rows ? DATA.changes.rows.filter((r) => r[1] !== r[2] || r[3] !== r[4]) : [];
+  root.append(h('h2', { style: 'margin:26px 0 8px' }, 'Recent changes from account memory'), ch.length ? table(['Account', 'Previous', 'Now', 'PUSH / PULL before', 'PUSH / PULL now'], ch.map((r) => r.slice(0, 5)), { onRow: (r) => go('account/' + encodeURIComponent(r[0])) }) : h('p', { class: 'note' }, 'No changes since the previous run.'), h('p', { class: 'note' }, 'Full change log under the Changes tab.'));
+  // accounts table
+  const tbWrap = h('div'), tools = h('div', { class: 'toolbar' });
+  const mk = (key, label, opts) => h('select', { 'aria-label': label, onchange: (e) => { P[key] = e.target.value; draw(); } }, opts.map(([v, l]) => h('option', { value: v, selected: P[key] === v }, l)));
+  tools.append(h('input', { type: 'search', placeholder: 'Search accounts, segments, stakeholders', 'aria-label': 'Search accounts', value: P.q, oninput: (e) => { P.q = e.target.value; draw(); } }),
+    mk('mode', 'Filter by mode', [['ALL', 'All modes'], ...MODES.map((x) => [x, x])]), mk('prio', 'Filter by priority', [['ALL', 'All priorities'], ['HIGH', 'HIGH'], ['MEDIUM', 'MEDIUM'], ['LOW', 'LOW']]), mk('val', 'Filter by validation', [['ALL', 'Validation: any'], ['NEEDS', 'Needs validation'], ['DONE', 'Reviewed']]),
+    mk('sort', 'Sort', [['score', 'Sort: priority score'], ['icp', 'Sort: ICP attractiveness'], ['name', 'Sort: name (A-Z)'], ['conf', 'Sort: evidence confidence']]), h('button', { class: 'btn', onclick: () => { Object.assign(P, { q: '', mode: 'ALL', prio: 'ALL', val: 'ALL', sort: 'score' }); portfolio(); } }, 'Reset'));
+  root.append(h('h2', { style: 'margin:26px 0 0' }, 'All accounts'), tools, tbWrap);
+  const CONF = { HIGH: 3, MEDIUM: 2, 'LOW-MEDIUM': 1, LOW: 0 };
+  function draw() {
+    const q = P.q.toLowerCase();
+    let l = acs.filter((a) => (P.mode === 'ALL' || a.run.assess.mode === P.mode) && (P.prio === 'ALL' || a.run.assess.priority === P.prio) && (P.val === 'ALL' || (P.val === 'NEEDS') === needsVal(a)) && (!q || [a.name, a.segment, a.run.view.stakeholder, a.run.view.useCase].join(' ').toLowerCase().includes(q)));
+    l = l.sort((a, b) => P.sort === 'name' ? a.name.localeCompare(b.name) : P.sort === 'icp' ? b.run.assess.icpScore - a.run.assess.icpScore : P.sort === 'conf' ? (CONF[b.run.view.confidence] || 0) - (CONF[a.run.view.confidence] || 0) : b.run.assess.score - a.run.assess.score);
+    tbWrap.replaceChildren(l.length ? table(['Account', 'Mode', 'Priority', 'ICP', 'PUSH', 'PULL', 'Evidence confidence', 'Likely workflow', 'Validation'], l.map((a) => [a.name, a.run.assess.mode, a.run.assess.priority + ' ' + a.run.assess.score, a.run.assess.icpScore, a.run.assess.pushStrength, a.run.assess.pullStrength, a.run.view.confidence, a.run.view.useCase.split(' (')[0], needsVal(a) ? 'Needs validation' : revs(a).length + ' review(s)']), { onRow: (r) => go('account/' + encodeURIComponent(r[0])), cell: (c, i) => i === 0 ? h('b', {}, c) : i === 1 ? pill(c, c === 'DEPRIORITISED' ? 'bad' : c === 'EXPLORATORY' ? 'warn' : '') : i === 6 ? pill(c) : i === 8 ? pill(c, c === 'Needs validation' ? 'warn' : '') : String(c) }) : h('div', { class: 'empty' }, 'No accounts match these filters.'));
+    h && anim(() => { const t = tbWrap.querySelectorAll('tbody tr'); G.from(t, { opacity: 0, y: 6, duration: .25, stagger: .02, clearProps: 'all' }); });
+  }
+  mount(root, () => {
+    draw();
+    root.querySelectorAll('[data-to]').forEach((n) => counter(n, +n.dataset.to));
+    setTimeout(() => root.querySelectorAll('.fill').forEach((f) => { f.style.width = f.dataset.w + '%'; }), 1500);
+    anim(() => { root.querySelectorAll('.fill').forEach((f) => G.to(f, { width: f.dataset.w + '%', duration: .8, ease: 'power2.out', delay: .15 })); G.from(root.querySelectorAll('#metrics .card, #tops .card'), { opacity: 0, y: 14, duration: .4, stagger: .06, clearProps: 'all' }); });
+  });
+}
+
+// ---------- changes / method ----------
+function changes() {
+  const root = h('div', {}, h('h1', {}, 'Changes since the previous run'), h('p', { class: 'sub' }, 'From persistent account memory. Evidence is never deleted when a search misses it.'));
+  const c = DATA.changes; root.append(c && c.rows ? table(c.columns, c.rows, { onRow: (r) => go('account/' + encodeURIComponent(r[0])) }) : h('div', { class: 'empty' }, 'No change log in this data set.'));
+  mount(root, rowsIn);
+}
+function method() {
+  const root = h('div', {}, h('h1', {}, 'How to read this'), h('p', { class: 'sub' }, 'Rules the product follows, so a salesperson knows what to trust.'));
+  root.append(h('div', { class: 'grid g2' }, h('div', { class: 'card' }, h('h2', {}, 'Evidence states'), h('ul', { class: 'plain' }, ['FULLY VERIFIED: source found again in a live run and the complete quotation checked.', 'HISTORICAL: found earlier, quote truncated or not revalidated. Never promoted.', 'NOT REFOUND: verified earlier, missing from the latest run. Kept.', 'CONTRADICTED: newer evidence conflicts.', 'UNVERIFIED: insufficient source validation.'].map((t) => h('li', {}, t)))),
+    h('div', { class: 'card' }, h('h2', {}, 'Rules'), h('ul', { class: 'plain' }, ['Nothing is invented: no name, title, budget, intent or ROI.', 'Missing stakeholders are flagged, not guessed.', 'Priority is discovery priority, not purchase probability.', 'Likely priorities are labelled as such, based on role and public activity.', 'All messages are drafts for human review. Nothing is sent.', 'Vendor-reported case studies are never marked independently verified.'].map((t) => h('li', {}, t))))));
+  mount(root, (n) => reveal(n, '.card'));
+}
+
+// ---------- B/C. account ----------
+const TABS = [['overview', 'Overview'], ['opportunity', 'Workflow & opportunity'], ['evidence', 'Evidence'], ['committee', 'Buying committee'], ['plan', 'Action plan'], ['validate', 'Validate']];
+function accountPage(a, tab) {
+  const A = a.run.assess, V = a.run.view, root = h('div');
+  const sel = h('select', { 'aria-label': 'Switch account', onchange: (e) => go('account/' + encodeURIComponent(e.target.value) + '/' + tab) }, DATA.accounts.map((x) => h('option', { value: x.name, selected: x.name === a.name }, x.name)));
+  root.append(h('div', { class: 'crumbs' }, h('button', { onclick: () => go('portfolio') }, 'Portfolio'), '/', h('span', {}, a.name), h('span', { class: 'grow' }), 'Switch account', sel, h('button', { class: 'btn', onclick: () => history.length > 1 ? history.back() : go('portfolio') }, 'Back')));
+  root.append(h('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;align-items:baseline' }, h('h1', {}, a.name), pill(A.mode, A.mode === 'DEPRIORITISED' ? 'bad' : A.mode === 'EXPLORATORY' ? 'warn' : ''), pill(A.priority + ' ' + A.score), needsVal(a) ? pill('Needs sales validation', 'warn') : pill(revs(a).length + ' review(s)', ''), url(a.url) ? h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.url.replace(/^https?:\/\//, '')) : ''));
+  root.append(h('p', { class: 'sub' }, a.segment + ' · ' + a.run.verdict));
+  root.append(h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': k === tab, class: k === tab ? 'on' : '', onclick: () => go('account/' + encodeURIComponent(a.name) + '/' + k) }, l))));
+  const body = h('div', { id: 'tabbody' }); root.append(body);
+  ({ overview: tOverview, opportunity: tOpp, evidence: tEvidence, committee: tCommittee, plan: tPlan, validate: tValidate }[tab] || tOverview)(a, body);
+  mount(root, () => { reveal(body, '.card, h2, .tl .cell', { stagger: .04 }); rowsIn(body); body.querySelectorAll('[data-w]').forEach((f) => anim(() => G.to(f, { width: f.dataset.w + '%', duration: .7, ease: 'power2.out', delay: .1 }))); });
+}
+const kvTable = (r) => h('dl', { class: 'kv' }, r.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, cellText(v))]));
+function tOverview(a, b) {
+  const A = a.run.assess, V = a.run.view;
+  b.append(h('div', { class: 'grid g2' },
+    h('div', { class: 'card' }, h('h2', {}, 'The answer in 30 seconds'), h('ul', { class: 'plain' }, items(a, 'The answer').map((t) => h('li', {}, t)))),
+    h('div', { class: 'card' }, h('h2', {}, 'Assessment components'), h('p', { class: 'note', style: 'margin-top:0' }, 'Six separate questions, not one score. Overall priority ' + A.priority + ' (' + A.score + '/100).'), rows(a, 'Assessment components').map(([c, r, basis]) => h('div', { style: 'margin:9px 0' }, h('div', { style: 'display:flex;justify-content:space-between;gap:10px' }, h('b', {}, c), pill(r)), h('div', { class: 'note', style: 'margin:2px 0 0' }, basis))))));
+  b.append(h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', {}, 'Account overview and ICP fit'), kvTable(rows(a, 'Account entry').slice(0, 3).map(([k, v]) => [k.replace(/^\d+\.\s*/, ''), v]))));
+  b.append(h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', {}, 'Commercial brief for a salesperson'), kvTable(rows(a, 'Commercial brief').map(([k, v]) => [k.replace(/^\d+\.\s*/, ''), v])), h('p', { class: 'note' }, 'Hypotheses to validate. Nothing here is evidence of buying intent.')));
+}
+function tOpp(a, b) {
+  const V = a.run.view;
+  b.append(h('div', { class: 'card' }, h('h2', {}, 'Opportunity hypothesis'), kvTable([['Workflow', V.useCase], ['Strongest evidence', V.evidence], ['Confidence', V.confidence + ' (research quality)'], ['Key uncertainty', V.uncertainty], ['Buying intent', V.buyingIntent], ['Existing AI', V.aiOverlap]])));
+  b.append(h('h2', { style: 'margin:22px 0 8px' }, 'Workflow map: where RevRag could fit'), table(['Workflow', 'Customer is trying to', 'Company wants', 'In-app agent could', 'Calling agent could', 'Documented basis', 'Evidence here', 'Unknown'], rows(a, 'Workflow map')));
+  b.append(h('h2', { style: 'margin:22px 0 8px' }, 'Right to win'), table(['Question', 'Answer'], rows(a, 'Right to win')), h('h2', { style: 'margin:22px 0 8px' }, 'Alternatives'), table(['Alternative', 'How they would solve it', 'RevRag edge (documented only)', 'Status'], rows(a, 'Account strategy')), h('h2', { style: 'margin:22px 0 8px' }, 'Potential business problems'), table(['Class', 'Problem', 'Basis', 'Does NOT establish'], rows(a, 'Potential business problems')));
+}
+function tEvidence(a, b) {
+  const ledger = new Map(rows(a, 'Evidence ledger').map((r) => [r[0], r])), sig = rows(a, 'Buying signals').map((r) => { const t = r[1].replace(/^S\d+\s/, ''); const l = ledger.get(t); return { r, title: t, state: l ? l[1].replace(/ \(revalidate\)/, '') : 'n/a (derived)', src: l ? l[4] : '', ledger: l }; });
+  const lg = rows(a, 'Evidence ledger');
+  b.append(h('div', { class: 'legend' }, [['VERIFIED', 'Source and full quote checked in a live run', ''], ['HISTORICAL', 'Found earlier, not revalidated', 'warn'], ['INFERENCE', 'What the source may imply (not stated)', 'blue'], ['HYPOTHESIS', 'A possible need to test with the account', 'grey'], ['UNKNOWN', 'Not established by any source', 'bad']].map(([t, d, c]) => h('span', {}, pill(t, c), ' ', d))));
+  const st = { q: '', state: 'ALL', axis: 'ALL' }, out = h('div'), counts = h('p', { class: 'note' });
+  const states = ['ALL', ...new Set(sig.map((s) => s.state))];
+  b.append(h('div', { class: 'toolbar' }, h('input', { type: 'search', placeholder: 'Search evidence', 'aria-label': 'Search evidence', oninput: (e) => { st.q = e.target.value.toLowerCase(); draw(); } }), h('select', { 'aria-label': 'Filter by evidence state', onchange: (e) => { st.state = e.target.value; draw(); } }, states.map((s) => h('option', { value: s }, s === 'ALL' ? 'All evidence states' : s))), h('select', { 'aria-label': 'Filter by axis', onchange: (e) => { st.axis = e.target.value; draw(); } }, ['ALL', 'PUSH', 'PULL', 'COMBINED', 'EXISTING AI'].map((s) => h('option', { value: s }, s === 'ALL' ? 'All axes' : s)))), counts, out);
+  function draw() {
+    const l = sig.filter((s) => (st.state === 'ALL' || s.state === st.state) && (st.axis === 'ALL' || s.r[0] === st.axis) && (!st.q || s.r.join(' ').toLowerCase().includes(st.q)));
+    counts.textContent = l.length + ' of ' + sig.length + ' signals shown';
+    out.replaceChildren(l.length ? h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Axis', 'Signal', 'Strength', 'Published', 'Evidence state', 'Class', 'Source'].map((c) => h('th', {}, c)))), h('tbody', {}, l.map((s) => h('tr', { class: 'row', tabindex: 0, onclick: () => detail(s), onkeydown: (e) => e.key === 'Enter' && detail(s) }, h('td', {}, s.r[0]), h('td', {}, s.title.slice(0, 90)), h('td', {}, pill(s.r[2], s.r[2] === 'WEAK' ? 'grey' : s.r[2] === 'STRONG' ? '' : 'warn')), h('td', {}, s.r[5]), h('td', {}, pill(s.state, pillFor(s.state))), h('td', {}, s.r[9] || ''), h('td', {}, s.src ? h('a', { href: s.src, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation() }, 'Open source') : '-')))))) : h('div', { class: 'empty' }, 'No signals match.'));
+    anim(() => G.from(out.querySelectorAll('tbody tr'), { opacity: 0, y: 6, duration: .25, stagger: .02, clearProps: 'all' }));
+  }
+  function detail(s) { openDrawer(s.title, h('div', {}, kvTable([['Axis / strength', s.r[0] + ' / ' + s.r[2]], ['Evidence state', s.state], ['Published', s.r[5]], ['Source type', s.r[6]], ['Observed (source says)', s.r[7]], ['Inferred (may imply)', s.r[8]], ['Hypothesis class', s.r[9]], ['Does NOT establish', s.r[10]], ['Capability', s.r[4]], ['Source', s.src || 'derived signal, no single source'], ['History', s.ledger ? s.ledger[6] : '-']]))); }
+  draw();
+  b.append(h('h2', { style: 'margin:24px 0 8px' }, 'Evidence ledger (persistent, ' + lg.length + ' items)'), h('p', { class: 'note' }, 'Never deleted when a search misses it. ' + ((sec(a, 'Evidence ledger') || {}).note || '').split('. ').slice(0, 1)), table(['Evidence', 'State', 'First seen', 'Last verified', 'Source', 'Source date', 'History'], lg, { cell: (c, i) => i === 1 ? pill(String(c).replace(' (revalidate)', ''), pillFor(String(c))) : cellText(c) }));
+}
+function tCommittee(a, b) {
+  const cm = rows(a, 'Buying committee map'), miss = cm.filter((r) => r[1] === 'NOT FOUND');
+  b.append(h('div', { class: 'card' }, h('h2', {}, 'Buying committee'), h('p', { class: 'note', style: 'margin-top:0' }, cm.filter((r) => /^VERIFIED/.test(r[4])).length + ' verified, ' + miss.length + ' missing role(s). Missing roles are flagged, never invented.'), miss.map((r) => h('p', {}, pill('MISSING', 'bad'), ' ', h('b', {}, r[0]), ': ', r[4])), h('p', { class: 'note' }, 'Stakeholder fit: ' + (a.run.view.ownerNote || 'not assessed'))));
+  b.append(h('h2', { style: 'margin:22px 0 8px' }, 'Committee map'), table(['Role', 'Name', 'Title', 'Source', 'Status'], cm, { cell: (c, i) => i === 1 && c === 'NOT FOUND' ? pill('NOT FOUND', 'bad') : i === 4 ? pill(String(c).split(' (')[0].slice(0, 24), pillFor(String(c))) : cellText(c), onRow: (r) => openDrawer(r[0], kvTable([['Name', r[1]], ['Title', r[2]], ['Source', r[3]], ['Status', r[4]], ...(rows(a, 'Stakeholder assessment').filter((x) => x[0] === r[0]).flatMap((x) => [['Department', x[2]], ['Influence', x[3]], ['Budget authority', x[4]], ['Role-fit basis', x[5]]])), ...(rows(a, 'Stakeholder profiles').filter((x) => x[0] === r[0]).flatMap((x) => [['Likely priorities (inferred)', x[2]], ['Likely pain (inferred)', x[3]], ['How to win them', x[4]]]))])) }), h('p', { class: 'note' }, 'Click a row for assessment and profile. Priorities are likely, based on role and public activity, not confirmed.'));
+}
+function tPlan(a, b) {
+  const nba = rows(a, 'Next best action'), tl = rows(a, 'Timeline'), msgs = rows(a, 'Draft messages');
+  b.append(h('div', { class: 'card' }, h('h2', {}, 'Recommended next best action'), kvTable(nba.slice(0, 6)), a.run.view.ownerNote ? h('p', { class: 'note' }, 'Owner check: ' + a.run.view.ownerNote) : ''));
+  const g = h('div', { class: 'tl' }, h('div'), ['Week 1', 'Week 2', 'Week 3', 'Week 4'].map((w) => h('div', { class: 'h' }, w)), tl.flatMap((r) => [h('div', { class: 'who' }, r[0]), ...[1, 2, 3, 4].map((i) => { const t = r[i] === '-' ? '' : r[i], blocked = /BLOCKED/.test(t); return h('div', { class: 'cell' + (t ? '' : ' empty') + (blocked ? ' blocked' : '') }, t ? t.split('; ').map((x) => h('div', {}, x)) : 'No touch'); })]));
+  b.append(h('h2', { style: 'margin:22px 0 8px' }, 'Four-week coordinated plan'), g, h('p', { class: 'note' }, 'BLOCKED touches wait for a missing stakeholder to be found.'));
+  b.append(h('h2', { style: 'margin:22px 0 8px' }, 'Draft messages (human review required)'), table(['Touch', 'When', 'To', 'Channel', 'Draft'], msgs, { cell: (c, i, r) => i === 4 ? h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); msg(r); } }, 'View draft') : cellText(c), onRow: msg }), h('h2', { style: 'margin:22px 0 8px' }, 'Sequencing logic and consent'), h('ul', { class: 'plain' }, items(a, 'Sequencing logic').map((t) => h('li', {}, t))));
+  function msg(r) { const t = r[4]; openModal(r[0] + ': ' + r[3] + ' to ' + r[2], h('div', {}, h('p', { class: 'note' }, r[1] + ' · DRAFT. Review before sending; nothing is sent from here.'), h('pre', { class: 'msg' }, t), h('div', { style: 'display:flex;gap:8px' }, h('button', { class: 'btn pri', onclick: () => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Draft copied'), () => toast('Copy not available: select the text manually')); } }, 'Copy draft')))); }
+}
+function tValidate(a, b) {
+  b.append(h('div', { class: 'card' }, h('h2', {}, 'Questions a salesperson needs answered'), h('ul', { class: 'plain' }, items(a, 'The six questions').map((t) => h('li', {}, t)))));
+  const ans = {}, who = h('input', { placeholder: 'Your name (required)', 'aria-label': 'Reviewer name' }), note = h('textarea', { rows: 3, placeholder: 'Optional comment', 'aria-label': 'Comment' }), list = h('div');
+  const form = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', {}, 'Sales validation'), h('p', { class: 'note', style: 'margin-top:0' }, 'Not reviewed unless listed below. Feedback is stored exactly as entered, never generated.'),
+    Q.map(([k, l]) => h('div', { class: 'field' }, h('label', {}, l), h('select', { onchange: (e) => { ans[k] = e.target.value; } }, h('option', { value: '' }, 'Select...'), VERDICTS.map((v) => h('option', { value: v }, v))))), h('div', { class: 'field' }, h('label', {}, 'Reviewer'), who), h('div', { class: 'field' }, h('label', {}, 'Comment'), note),
+    h('button', { class: 'btn pri', onclick: save }, 'Save review'), list);
+  b.append(form); show();
+  async function save() {
+    const answers = Object.fromEntries(Object.entries(ans).filter(([, v]) => v)), reviewer = who.value.trim();
+    if (!reviewer) return toast('Enter your name'); if (!Object.keys(answers).length) return toast('Answer at least one question');
+    const r = { at: new Date().toISOString(), reviewer, answers, comment: note.value.slice(0, 1000) }; let where = 'Saved in this browser only (no review server connected)';
+    try { const res = await fetch('/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: a.name, ...r }) }); if (res.ok) where = 'Saved to the server'; } catch (e) { /* offline or static host */ }
+    (localRev[a.name] = localRev[a.name] || []).push({ ...r, where }); localStorage.setItem('abm-reviews', JSON.stringify(localRev)); toast(where); note.value = ''; show();
+  }
+  function show() { const r = revs(a); list.replaceChildren(h('h3', { style: 'margin-top:18px' }, 'Reviews on file (' + r.length + ')'), ...(r.length ? r.map((x) => h('div', { class: 'note' }, x.at.slice(0, 10) + ' · ' + x.reviewer + ' · ' + Object.entries(x.answers).map(([k, v]) => (Q.find((q) => q[0] === k) || [k, k])[1].replace(/\?$/, '') + ': ' + v).join('; ') + (x.comment ? ' · "' + x.comment + '"' : '') + ' (' + x.where + ')')) : [h('p', { class: 'note' }, 'NOT REVIEWED YET by a RevRag salesperson.')])); }
+}
+
+// ---------- boot ----------
+function boot(d) {
+  DATA = d; document.getElementById('gen').textContent = 'Data generated ' + d.generated.slice(0, 10);
+  const nav = document.getElementById('topnav');
+  [['portfolio', 'Portfolio'], ['changes', 'Changes'], ['method', 'How to read']].forEach(([k, l]) => nav.append(h('button', { 'data-r': k, onclick: () => go(k) }, l)));
+  addEventListener('hashchange', route); route();
+}
+fetch('portfolio-data.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(boot).catch((e) => $v.replaceChildren(h('div', { class: 'empty' }, 'Could not load portfolio-data.json (' + e.message + '). Start the app with npm start and open /portfolio.html.')));
+</script>
+</body>
+</html>
