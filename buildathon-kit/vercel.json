@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "buildCommand": null,
+  "functions": { "api/index.js": { "maxDuration": 300, "includeFiles": "{ui,workflows,lib,engine,data,cache-seed,memory-seed}/**" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+}

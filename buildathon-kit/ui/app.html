@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GTM Engine</title>
+<title>RevRag ABM Orchestrator</title>
 <style>
   :root { --ink:#16181d; --mute:#69717d; --line:#e2e5ea; --paper:#f7f6f2; --card:#fff; --acc:#1e5e49; --acc2:#e7f0ec; --warn:#955a00; --bad:#a52a2a; --claim:#3b46a8; }
   * { box-sizing:border-box; }
@@ -36,6 +36,8 @@
   .tr.run .dot { background:var(--acc); animation:pulse 1s infinite; } .tr.ok .dot { background:var(--acc); } .tr.err .dot { background:var(--bad); }
   .tr .ms { color:var(--mute); margin-left:auto; padding-left:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .tr.sub { padding-left:34px; color:var(--mute); font-size:12.5px; } .tr.sub .dot { width:5px; height:5px; margin-top:7px; background:#b9bec6; }
+  .flow { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; } .flow div { flex:1; min-width:150px; background:var(--card); border:1px solid var(--line); border-radius:9px; padding:8px 11px; font-size:12.5px; transition:all .25s; } .flow b { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); } .flow .run { border-color:var(--acc); background:var(--acc2); } .flow .run b { color:var(--acc); animation:pulse 1s infinite; } .flow .ok { border-color:var(--acc); } .flow .ok b::after { content:' - done'; color:var(--acc); }
+  .pick { margin:12px 0 4px; } .pick select { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:#fff; } nav.single #wfs, nav.single h2.wfh { display:none; }
   @keyframes pulse { 50% { opacity:.3; } }
   .stats { display:flex; gap:10px; flex-wrap:wrap; }
   .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 13px; min-width:130px; }
@@ -92,7 +94,7 @@
 </head>
 <body>
 <header>
-  <h1>GTM Engine</h1><span id="chip-provider" class="chip">...</span><span id="chip-mode" class="chip" hidden>OFFLINE (cache only)</span>
+  <h1>RevRag ABM Orchestrator</h1><span id="chip-provider" class="chip">...</span><span id="chip-mode" class="chip" hidden>OFFLINE (cache only)</span>
   <input id="problem" placeholder="Paste the problem statement here (shown on the title slide)" maxlength="400">
   <span class="grow"></span><span id="chip-usage" class="chip" hidden></span>
   <button class="hbtn" id="btn-save" hidden title="Standalone HTML file: works offline as a backup">Save HTML</button>
@@ -103,7 +105,7 @@
 <div id="present"><div class="stage"><div class="slide" id="slide"></div></div><div class="bottom"><button id="pv-prev">Prev</button><button id="pv-next">Next</button><span id="pv-count"></span><span class="grow"></span><span>Arrow keys / space to move, F for fullscreen, Esc to exit</span><button id="pv-close">Close</button></div></div>
 <div class="layout" id="layout">
   <nav>
-    <h2>Workflows</h2><div id="wfs"></div>
+    <h2 class="wfh">Workflows</h2><div id="wfs"></div>
     <div id="form"></div>
     <button class="run" id="run" disabled>Run</button>
     <div class="sec runs" style="margin-top:22px"><h2>Recent runs</h2><div id="recent"></div></div>
@@ -111,6 +113,7 @@
   <main>
     <div id="banner" class="banner" hidden>SYNTHETIC demo data - wiring test only. Not real results.</div>
     <p id="desc">Pick a workflow, fill the form, press Run.</p>
+    <div id="flow" class="flow" hidden></div>
     <div class="jump" id="jump" hidden></div>
     <div class="sec" id="sec-trace" hidden><h2>Live trace</h2><div class="trace" id="trace"></div></div>
     <div class="sec" id="sec-proof" hidden><h2>Proof</h2><div class="stats" id="stats"></div><div class="limit" id="limit"></div></div>
@@ -135,6 +138,7 @@ async function boot() {
   workflows = await api('/api/workflows');
   const box = $('wfs'); box.replaceChildren();
   workflows.forEach((w) => { const b = el('button', { className: 'wf', onclick: () => pick(w.id) }, el('b', { textContent: w.title }), el('span', { textContent: w.description })); b.dataset.id = w.id; box.append(b); });
+  if (workflows.length === 1) document.querySelector('nav').classList.add('single');
   refreshRecent();
   const last = new URLSearchParams(location.search).get('run'); if (last) openRun(last);
   else if (workflows[0]) pick(workflows[0].id);
@@ -144,7 +148,8 @@ function pick(id) {
   current = workflows.find((w) => w.id === id);
   document.querySelectorAll('.wf').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
   $('desc').textContent = current.description;
-  const f = $('form'); f.replaceChildren();
+  const f = $('form'); f.replaceChildren(); flowInit();
+  if (current.id === 'abm-orchestrator') { const sel = el('select', { id: 'pickco', 'aria-label': 'Choose a company', onchange: () => { const c = COS.find((x) => x.name === sel.value); if (c) { $('in_company').value = c.name; $('in_entity').value = c.entity; $('in_url').value = c.url; } } }, el('option', { value: '', textContent: 'Choose a company...' }), ...COS.map((c) => el('option', { value: c.name, textContent: c.name })), el('option', { value: '', textContent: '(or type any company below)' })); f.append(el('div', { className: 'pick' }, el('label', { textContent: 'Target company: pick one, or type any BFSI company' }), sel)); }
   current.inputs.forEach((i) => {
     const common = { id: 'in_' + i.key, placeholder: i.placeholder || '' };
     const node = i.type === 'textarea' ? el('textarea', { ...common, value: i.default ?? '' }) : el('input', { ...common, type: i.type === 'number' ? 'number' : 'text', step: 'any', value: i.default ?? '' });
@@ -154,32 +159,44 @@ function pick(id) {
   $('run').disabled = false;
 }
 
+const COS = [{"name":"Bajaj Finance","entity":"Bajaj Finance Limited (NBFC, part of Bajaj Finserv), India","url":"https://www.bajajfinserv.in"},{"name":"Kotak Mahindra Bank","entity":"Kotak Mahindra Bank Limited, India","url":"https://www.kotak.com"},{"name":"Star Health Insurance","entity":"Star Health and Allied Insurance Company Limited, India","url":"https://www.starhealth.in"},{"name":"HDFC Bank","entity":"HDFC Bank Limited, India","url":"https://www.hdfcbank.com"},{"name":"ICICI Bank","entity":"ICICI Bank Limited, India","url":"https://www.icicibank.com"},{"name":"IDFC FIRST Bank","entity":"IDFC FIRST Bank Limited, India","url":"https://www.idfcfirstbank.com"},{"name":"AU Small Finance Bank","entity":"AU Small Finance Bank Limited, India","url":"https://www.aubank.in"},{"name":"Tata Capital","entity":"Tata Capital Limited (NBFC), India","url":"https://www.tatacapital.com"},{"name":"Aditya Birla Finance","entity":"Aditya Birla Finance Limited (Aditya Birla Capital NBFC), India","url":"https://www.adityabirlacapital.com"},{"name":"Navi","entity":"Navi Finserv Limited / Navi Technologies Limited (lending and UPI app), India","url":"https://navi.com"},{"name":"KreditBee","entity":"KreditBee, operated by Finnovate Fintech / Krazybee Services, India","url":"https://www.kreditbee.in"},{"name":"Angel One","entity":"Angel One Limited (stock broking), India","url":"https://www.angelone.in"},{"name":"Policybazaar","entity":"PB Fintech Limited (Policybazaar insurance marketplace), India","url":"https://www.policybazaar.com"},{"name":"Infosys","entity":"Infosys Limited, India","url":"https://www.infosys.com"}];
+const STAGES = [['1 Seed', 'Company, RevRag product and ICP context', ['classify the account against RevRag ICPs']], ['2 Map the buying committee', 'Four roles from public sources; gaps flagged, never invented', ['committee + signal agents + dated-source discovery (6 in parallel)', 'targeted search for missing roles']], ['3 Profile each stakeholder', 'Likely priorities, labelled as inferred', ['profile each stakeholder']], ['4 Build the coordinated play', '3-4 weeks, channels, sequencing', ['strategist: order the play', 'critic: review the strategy', 'strategist: refine once']], ['5 Produce the account plan', 'Drafted messages and one timeline', ['draft the coordinated messages', 'account economics, inflection, what-if, crazy plays, pilot']]];
+function flowInit() { const f = $('flow'); f.hidden = !(current && current.id === 'abm-orchestrator'); f.replaceChildren(...STAGES.map(([t, d]) => el('div', {}, el('b', { textContent: t }), el('span', { textContent: d })))); }
+function flowMark(name, st) { STAGES.forEach(([, , names], i) => { if (names.includes(name)) { const n = $('flow').children[i]; if (st === 'run') n.className = 'run'; else if (st === 'ok' && !STAGES[i][2].some((x) => x !== name && !flowDone.has(x))) n.className = 'ok'; } }); if (st === 'ok') flowDone.add(name); }
+const flowDone = new Set();
 function collect() { const o = {}; current.inputs.forEach((i) => { o[i.key] = $('in_' + i.key).value; }); return o; }
 
 function resetOutput() {
   ['sec-trace', 'sec-proof', 'sec-report', 'sec-sections', 'sec-results'].forEach((s) => { $(s).hidden = true; });
   $('trace').replaceChildren(); $('error').textContent = ''; $('banner').hidden = true; $('layout').classList.remove('drawer-open'); $('drawer').replaceChildren();
-  llmCalls = 0; toolCalls = 0; usage();
+  llmCalls = 0; toolCalls = 0; usage(); flowDone.clear(); flowInit();
   $('jump').hidden = true; ['btn-save', 'btn-print', 'btn-present', 'btn-deck'].forEach((b) => { $(b).hidden = true; });
 }
 function usage() { const c = $('chip-usage'); c.hidden = !(llmCalls || toolCalls); c.textContent = `${llmCalls} LLM calls - ${toolCalls} tool calls`; }
 
 async function start() {
   if (!current) return;
-  resetOutput(); $('run').disabled = true; $('sec-trace').hidden = false;
+  resetOutput(); $('run').disabled = true; $('sec-trace').hidden = false; Object.keys(rows).forEach((k) => delete rows[k]);
+  let result = null, failed = null;
   try {
-    const { id } = await api('/api/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workflow: current.id, input: collect() }) });
-    history.replaceState(null, '', `?run=${id}`);
-    stream(id);
-  } catch (e) { $('error').textContent = e.message; $('run').disabled = false; }
+    const r = await fetch('/api/stream', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workflow: current.id, input: collect() }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf('\n\n')) >= 0) { const chunk = buf.slice(0, i); buf = buf.slice(i + 2); if (!chunk.startsWith('data: ')) continue; const ev = JSON.parse(chunk.slice(6)); if (ev.type === 'result') result = ev.result; else if (ev.type === 'end') { if (ev.status === 'failed') failed = ev.error; } else onEvent(ev); }
+    }
+    if (failed) $('error').textContent = 'Run failed: ' + failed; else if (result) showResult(result, null); else $('error').textContent = 'The run ended before a result arrived (the host may have timed out). Cached companies finish in seconds; try one of those.';
+  } catch (e) { $('error').textContent = e.message; }
+  $('run').disabled = false;
 }
 
 const rows = {}; // step name -> trace row
 function line(cls, text, ms) { const r = el('div', { className: 'tr ' + cls }, el('span', { className: 'dot' }), el('span', { textContent: text }), el('span', { className: 'ms', textContent: ms || '' })); $('trace').append(r); $('trace').scrollTop = 1e9; return r; }
 
 function onEvent(ev) {
-  if (ev.type === 'step_start') rows[ev.name] = line('run', ev.name);
-  else if (ev.type === 'step_end' && rows[ev.name]) { rows[ev.name].className = 'tr ok'; rows[ev.name].children[1].textContent = `${ev.name} - ${ev.summary}`; rows[ev.name].children[2].textContent = (ev.ms / 1000).toFixed(1) + 's'; }
+  if (ev.type === 'step_start') { rows[ev.name] = line('run', ev.name); flowMark(ev.name, 'run'); }
+  else if (ev.type === 'step_end' && rows[ev.name]) { flowMark(ev.name, 'ok'); rows[ev.name].className = 'tr ok'; rows[ev.name].children[1].textContent = `${ev.name} - ${ev.summary}`; rows[ev.name].children[2].textContent = (ev.ms / 1000).toFixed(1) + 's'; }
   else if (ev.type === 'step_error') { if (rows[ev.name]) rows[ev.name].className = 'tr err'; line('sub err', ev.message); }
   else if (ev.type === 'agent_step') line('sub', `${ev.loop} #${ev.i}: ${ev.thought}${ev.tool ? ` -> ${ev.tool}` : ' -> finish'}`);
   else if (ev.type === 'critic') line('sub', `critic round ${ev.round}: ${ev.avg}/5${ev.pass ? ' passed' : ev.issues?.length ? ' - ' + ev.issues[0] : ''}`);
@@ -206,7 +223,10 @@ async function openRun(id) {
 async function finishRun(id, preloaded) {
   const run = preloaded || await api('/api/runs/' + id);
   if (run.status === 'failed') { $('error').textContent = 'Run failed: ' + run.error; return; }
-  const r = run.result; if (!r) return;
+  showResult(run.result, id);
+}
+function showResult(r, id) {
+  if (!r) return;
   $('banner').hidden = !r.synthetic;
   if (r.proof) {
     $('sec-proof').hidden = false; $('stats').replaceChildren(...(r.proof.stats || []).map((s) => el('div', { className: 'stat' }, el('b', { textContent: s.value }), el('span', { textContent: s.label }))));
@@ -214,7 +234,7 @@ async function finishRun(id, preloaded) {
   }
   if (r.report) { $('sec-report').hidden = false; $('report').textContent = r.report; }
   renderSections(r.sections);
-  table(r, id);
+  if (r.rows) table(r, id);
   afterRender();
 }
 
@@ -271,7 +291,7 @@ function renderSections(list) {
 }
 
 function table(r, id) {
-  $('sec-results').hidden = false; $('csv').href = `/api/runs/${id}/export.csv`;
+  $('sec-results').hidden = false; $('csv').hidden = !id; if (id) $('csv').href = `/api/runs/${id}/export.csv`;
   const cols = r.columns || Object.keys(r.rows[0] || {}).filter((k) => !['evidence', 'breakdown'].includes(k));
   $('tbl').tHead.replaceChildren(el('tr', {}, cols.map((c) => el('th', { textContent: c }))));
   const body = $('tbl').tBodies[0]; body.replaceChildren();
@@ -313,7 +333,7 @@ function blocks() { // [title, node] in reading order
 function afterRender() {
   const bl = blocks(); if (!bl.length) return;
   $('jump').replaceChildren(...bl.map(([t, n]) => el('button', { textContent: t.length > 34 ? t.slice(0, 33) + '...' : t, onclick: () => n.scrollIntoView({ behavior: 'smooth', block: 'start' }) }))); $('jump').hidden = false;
-  ['btn-save', 'btn-print', 'btn-present', 'btn-deck'].forEach((b) => { $(b).hidden = false; });
+  ['btn-save', 'btn-print', 'btn-present'].forEach((b) => { $(b).hidden = false; });
 }
 let slides = [], si = 0;
 function openPresent() {

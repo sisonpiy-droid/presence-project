@@ -33,7 +33,7 @@ const readBody = (req) => new Promise((resolve, reject) => {
 
 export async function createApp({ limits } = {}) {
   const workflows = await loadWorkflows();
-  const pass = process.env.KIT_PASSCODE;
+  const pass = process.env.KIT_PASSCODE, only = process.env.KIT_ONLY ? new Set(process.env.KIT_ONLY.split(',')) : null; let live = 0;
 
   return http.createServer(async (req, res) => {
     try {
@@ -50,8 +50,20 @@ export async function createApp({ limits } = {}) {
           return json(res, 200, loadReviews(url.searchParams.get('account') || ''));
         } catch (e) { return json(res, 400, { error: String(e.message) }); }
       }
-      if (p === '/api/workflows') return json(res, 200, Object.values(workflows).map(({ id, title, description, inputs, example }) => ({ id, title, description, example, inputs })));
+      if (p === '/api/workflows') return json(res, 200, Object.values(workflows).filter((w) => !only || only.has(w.id)).map(({ id, title, description, inputs, example }) => ({ id, title, description, example, inputs })));
 
+      if (p === '/api/stream' && req.method === 'POST') { // one request = one run, events streamed back on the same connection (works on serverless)
+        const body = await readBody(req), def = workflows[body.workflow];
+        if (!def || (only && !only.has(def.id))) return json(res, 400, { error: `unknown workflow: ${body.workflow}` });
+        if (body.input && typeof body.input !== 'object') return json(res, 400, { error: 'input must be an object' });
+        if (live >= 3) return json(res, 429, { error: 'Three runs are already in progress. Try again in a minute.' });
+        live++; res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+        const send = (ev) => { try { res.write(`data: ${JSON.stringify(ev)}\n\n`); } catch { /* client left */ } }, ping = setInterval(() => { try { res.write(': ping\n\n'); } catch { /* client left */ } }, 10000);
+        try { const result = await runWorkflow(def, body.input || {}, { emit: (type, data) => send({ t: Date.now(), type, ...data }), limits }); send({ type: 'result', result }); send({ type: 'end', status: 'done' }); }
+        catch (e) { send({ type: 'end', status: 'failed', error: String(e.message || e) }); }
+        finally { clearInterval(ping); live--; res.end(); }
+        return;
+      }
       if (p === '/api/runs' && req.method === 'POST') {
         const body = await readBody(req);
         const def = workflows[body.workflow];
