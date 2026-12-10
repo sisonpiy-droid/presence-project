@@ -197,10 +197,12 @@ export default {
     { key: 'monthlyCost', label: 'Monthly cost of running the play', type: 'number', default: 80000 },
     { key: 'targetAccounts', label: 'Target accounts in the universe', type: 'number', default: 150 },
     { key: 'maxSteps', label: 'Agent steps per role', type: 'number', default: 5 },
+    { key: 'depth', label: 'Research depth: full or quick (quick = 2 agent steps per role, 3 searches, no critic loop; every section is still produced, with less evidence)', type: 'text', default: 'full' },
   ],
   async run(input, ctx) {
     const cur = input.currency || 'Rs';
-    const company = input.company, now = Date.now();
+    const company = input.company, now = Date.now(), quick = /quick/i.test(String(input.depth || ''));
+    if (quick) input = { ...input, maxSteps: 2 };
     const activity = [];
     const failed = (label, extra = {}) => (e) => { ctx.log(label + ' agent failed: ' + short(e.message, 120)); return { result: { people: [], signals: [], gaps: ['agent failed: ' + short(e.message, 100)], ...extra }, trace: [] }; };
 
@@ -218,7 +220,7 @@ export default {
     // LOOPS A + B (first pass): four committee agents and one company-signal agent, all in parallel.
     const roleGoal = (role) => `Find ${role.who} at ${company}${input.url ? ` (${input.url})` : ''}. Search hints: ${role.hint.replace(/<company>/g, company)}. Only return a person if a page you actually retrieved names them in that role at ${company}. For each person give an EXACT quote copied from that page that contains their full name and, ideally, their title and the company, plus the page URL. Also give up to 2 "signals": public things this person said or did (talks, press quotes, posts) with exact quotes and URLs. If you cannot find a real person, return an empty people list and say what you tried in gaps. Never guess a name.`;
     const discoverEvents = async () => {
-      const d = await discover(ctx, { company, tokens: coTokens(company), icpId: icpOn ? icp.id : 'lender', altFit: !icpOn, site: (input.url || '').replace(/^https?:\/\//, '').split('/')[0], now });
+      const d = await discover(ctx, { company, tokens: coTokens(company), icpId: icpOn ? icp.id : 'lender', altFit: !icpOn, planLimit: quick ? 3 : 0, site: (input.url || '').replace(/^https?:\/\//, '').split('/')[0], now });
       const byCat = {}; for (const c of [...d.candidates].sort((a, b) => b.src.reliability - a.src.reliability || Date.parse(b.pub.date) - Date.parse(a.pub.date))) (byCat[c.cat] = byCat[c.cat] || []).push(c);
       const pool = Object.values(byCat).flatMap((l) => l.slice(0, 4)) // every research category is represented, so problems are not crowded out by launch news    .slice(0, 26);
       let events = [];
@@ -258,7 +260,8 @@ export default {
     ROLES.forEach((r, i) => accept(r.id, research[i].result));
     // LOOP A, second pass: for each missing role, a targeted search from different angles, then re-verify.
     const missing = ROLES.filter((r) => !found[r.id]);
-    if (missing.length) {
+    if (missing.length && quick) activity.push(`Loop A (committee): ${missing.length} role(s) unfilled; quick scan skips the targeted retry, so they are flagged for follow-up, never guessed.`);
+    if (missing.length && !quick) {
       ctx.log(`Loop A: ${missing.length} role(s) missing, running targeted searches`);
       const retry = await ctx.step('targeted search for missing roles', () => pmap(missing, (role) => agentLoop(ctx, { goal: `A first search did not find ${role.who} at ${company}. Try at least three different search queries (not a repeat of the obvious one) and, if a website is known (${input.url || 'none given'}), fetch its leadership page. Angles: ${role.alt}. Only return a person a retrieved page names in that role at ${company}, with an EXACT quote containing their full name and the page URL. If still nothing, return an empty list. Never guess.`, tools: ['web_search', 'fetch_page'], finishShape: '{"people":[{"name","title","quote","url"}],"signals":[],"gaps":[strings]}', finishSchema: PEOPLE_SCHEMA, maxSteps: 4, label: 'abm-gap-' + role.id }).catch(failed(role.label + ' retry')), 4));
       missing.forEach((r, i) => accept(r.id, retry[i].result));
@@ -315,7 +318,7 @@ export default {
         system: 'You are a BFSI go-to-market strategist. For each role give 3 likely priorities, the likely pain, and how to win them. Base it on the role, and on the verified signals if any. These are inferences: keep them plain and modest, no statistics, no invented facts about the person.',
         prompt: `Company: ${company}\nICP: ${icpOn ? icp.name + '. Typical pain: ' + icp.def.characteristics + '. Buying trigger: ' + icp.aha.trigger : 'not an established ICP; stay generic'}\nOur product: ${input.product}\nROLES:\n${ROLES.map((ro) => `- ${ro.label}: ${found[ro.id] ? found[ro.id].name + ', ' + found[ro.id].title : '(no named person)'}${personSignals.filter((s) => s.role === ro.id).map((s) => `\n  signal: ${s.claim} - "${s.quote}"`).join('')}${fresh.filter((s) => s.role === ro.id).map((s) => `\n  company signal: ${s.fact}`).join('')}`).join('\n')}\n\nReturn {"profiles":[{"role","priorities":[3 strings],"pain","how_to_win"}]} using the role labels exactly.`, schema: PROFILE_SCHEMA, label: 'profiles',
       }));
-      for (const p of r.profiles || []) profiles[norm(p.role)] = p;
+      (r.profiles || []).forEach((p, i) => { const n = norm(p.role), ro = ROLES.find((x) => { const l = norm(x.label); return n === l || n.includes(l) || l.includes(n) || n.split(' ')[0] === l.split(' ')[0]; }) || ROLES[i]; if (ro && !profiles[norm(ro.label)]) profiles[norm(ro.label)] = p; }); // the model may word a role differently from our label
     }
 
     // LOOP C: adaptive sequencing. Strategist chooses timing and reasons; code enforces constraints; critic reviews; at most one refinement.
@@ -339,7 +342,7 @@ export default {
       const sys = 'You decide sequencing for an account-based sales play. Reasons must be specific and grounded in the evidence given; never invent facts.';
       const s1 = await ctx.step('strategist: order the play', () => ctx.llmJson({ system: sys, prompt: prompt(''), schema: STRAT_SCHEMA, label: 'abm-strategy' }));
       applyStrategy(s1);
-      const crit = await ctx.step('critic: review the strategy', () => ctx.llmJson({ system: 'You are a skeptical sales-strategy reviewer. List concrete problems only (wrong order, a missing dependency, a reason that is not supported by the evidence, a touch that depends on an unverified person). Empty list if the plan is sound.', prompt: `${ctxTxt}\n\nPLAN:\n${touches.map((t) => `${t.id} week ${t.week} day ${t.day} ${RLABEL[t.role]}${t.blocked ? ' (BLOCKED)' : ''}: ${t.reason} [${t.evidence.join(',')}]`).join('\n')}\n\nReturn {"issues":[strings]}`, schema: CRITIC_SCHEMA, label: 'abm-critic' }));
+      const crit = quick ? { issues: [] } : await ctx.step('critic: review the strategy', () => ctx.llmJson({ system: 'You are a skeptical sales-strategy reviewer. List concrete problems only (wrong order, a missing dependency, a reason that is not supported by the evidence, a touch that depends on an unverified person). Empty list if the plan is sound.', prompt: `${ctxTxt}\n\nPLAN:\n${touches.map((t) => `${t.id} week ${t.week} day ${t.day} ${RLABEL[t.role]}${t.blocked ? ' (BLOCKED)' : ''}: ${t.reason} [${t.evidence.join(',')}]`).join('\n')}\n\nReturn {"issues":[strings]}`, schema: CRITIC_SCHEMA, label: 'abm-critic' }));
       let refined = 0;
       if ((crit.issues || []).length) { // Loop C is capped at one refinement
         const s2 = await ctx.step('strategist: refine once', () => ctx.llmJson({ system: sys, prompt: prompt(`A reviewer raised these issues, address them: ${crit.issues.slice(0, 4).join(' | ')}`), schema: STRAT_SCHEMA, label: 'abm-strategy2' }));
@@ -522,7 +525,7 @@ export default {
     sections.find((x) => x.title === 'Buying committee map').rows.push(...offRole.map((o) => ['Additional senior stakeholder (not a ' + RLABEL[o.wanted] + ')', o.name, o.title, o.url, 'VERIFIED person, role-fit failed for ' + RLABEL[o.wanted] + '; use as sponsor/influencer, not as that role']));
     sections.push({ title: 'Stakeholder assessment (role fit, department, influence)', kind: 'table', columns: ['Role', 'Person', 'Department', 'Influence', 'Budget authority', 'Role-fit basis'], rows: ROLES.map((r) => { const f = found[r.id]; if (!f) return [r.label, 'NOT FOUND', '-', '-', '-', 'No verified person. Not invented.']; const a = assessStakeholder(f.title); return [r.label, f.name, a.dept, a.influence, a.budget, (roleFit(f.title, r.id) ? 'Title fits the role' : 'Title does not match the role keywords') + (f.reassigned ? '; reassigned from another role' : '') + '. Department, influence and budget are inferred from the title, not sourced.']; }).concat(offRole.map((o) => { const a = assessStakeholder(o.title); return ['Additional (not role-matched)', o.name, a.dept, a.influence, a.budget, 'Role-fit failed for ' + RLABEL[o.wanted] + ': senior officers are budget holders or sponsors, not the day-to-day owner.']; })) });
     sections.push({ title: 'Stakeholder relationship graph', kind: 'graph', graph: buildGraph({ company, roles: ROLES, found, offRole, signals }), note: 'Solid links are sourced (a person holds a role) or rule-based (signal maps to role). Dashed links are suggested influence paths and are HYPOTHESES: no reporting lines are claimed.' });
-    if (Object.keys(profiles).length) sections.push({ title: 'Stakeholder profiles (likely, based on role and public activity - not confirmed)', kind: 'table', columns: ['Role', 'Person', 'Likely priorities', 'Likely pain', 'How to win them'], rows: ROLES.map((r) => { const pr = profiles[norm(r.label)] || {}; return [r.label, found[r.id] ? found[r.id].name : '(role-based, no named person)', (pr.priorities || []).join('; '), pr.pain || '', pr.how_to_win || '']; }) });
+    if (Object.keys(profiles).length) sections.push({ title: 'Stakeholder profiles (likely, based on role and public activity - not confirmed)', kind: 'table', columns: ['Role', 'Person', 'Likely priorities', 'Likely pain', 'How to win them'], rows: ROLES.map((r) => { const pr = profiles[norm(r.label)] || {}; return [r.label, found[r.id] ? found[r.id].name : '(role-based, no named person)', [].concat(pr.priorities || []).join('; '), pr.pain || '', pr.how_to_win || '']; }) });
     const wk = [1, 2, 3, 4];
     sections.push({ title: 'Timeline: who is touched, when, through which channel', kind: 'table', columns: ['Stakeholder', ...wk.map((w) => 'Week ' + w)], rows: ROLES.map((r) => [found[r.id] ? `${r.label}: ${found[r.id].name}` : `${r.label}: (find first)`, ...wk.map((w) => touches.filter((t) => t.role === r.id && t.week === w).map((t) => `${t.id}${t.blocked ? ' BLOCKED' : ''} ${t.channel} (day ${t.day})`).join('; ') || '-')]), note: 'Order chosen by the strategist from the evidence, then checked against fixed constraints. BLOCKED means no verified person yet.' });
     sections.push({ title: 'Sequencing logic and consent', kind: 'bullets', items: [...[...new Map(touches.map((t) => [t.base, t])).values()].sort((a, b) => key(a) - key(b)).map((t) => `${t.base} (week ${t.week}, day ${t.day}, ${t.role === 'all' ? 'all stakeholders' : RLABEL[t.role]}, ${t.channel}): ${t.goal}. Why: ${t.reason}${t.evidence.length ? ' [evidence ' + t.evidence.join(', ') + ']' : ''}. Send rule: ${t.trigger}.`), ...repairs.map((r) => 'Constraint repair: ' + r), "Follow each channel's consent and spam rules; this plans sequencing, it is not a mass-messaging tool. Nothing is sent automatically."] });

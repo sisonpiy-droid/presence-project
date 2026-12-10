@@ -87,8 +87,8 @@ export function researchPlan(icpId, company, site = '', altFit = false) {
 }
 
 // Run the plan. Returns candidates (dated where possible, company-attributed, annual reports separated) and a coverage log.
-export async function discover(ctx, { company, tokens, icpId, site = '', now = Date.now(), months = 18, altFit = false }) {
-  const sinceIso = new Date(now - months * 30.4 * DAY).toISOString().slice(0, 10), plan = researchPlan(icpId, company, site, altFit);
+export async function discover(ctx, { company, tokens, icpId, site = '', now = Date.now(), months = 18, altFit = false, planLimit = 0 }) {
+  const sinceIso = new Date(now - months * 30.4 * DAY).toISOString().slice(0, 10), plan = researchPlan(icpId, company, site, altFit).slice(0, planLimit || 99);
   const seen = new Map(), coverage = [];
   const run = (p) => p.serp ? ctx.tool('linkedin_search', { query: p.q, n: 8 }) : ctx.tool('web_search', { query: p.q, n: 6, ...(p.since ? { since: sinceIso } : {}), ...(p.news ? { category: 'news' } : {}), ...(p.domains ? { domains: p.domains } : {}) });
   let next = 0; // at most 3 searches in flight, one retry after a pause: the search API rate-limits bursts
